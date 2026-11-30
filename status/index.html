@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Статус заявки</title>
+<style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#222}
+h1{font-size:20px}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px;border-bottom:1px solid #eee}
+th{color:#777;font-weight:normal;width:35%}.late{color:#c00}.muted{color:#999;font-size:12px}
+</style></head><body>
+<h1 id="h">Загружаю статус заявки…</h1><div id="b"></div>
+<script>
+// Данные — из Apps Script «Redmine -> YouGile» (doGet ?api=status), запрос без cookies.
+var API = 'https://script.google.com/macros/s/AKfycbwFOfbWycHbrFy4NxXydm1MqL5iNLPk5FCa73wJAw9iX4p-RDcDR4klVuTU9VjupCqD/exec';
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function show(t,b){document.getElementById('h').textContent=t;document.getElementById('b').innerHTML=b;}
+var t = new URLSearchParams(location.search).get('t') || '';
+if (!t) show('Заявка не найдена','<p>Проверьте ссылку.</p>');
+else fetch(API+'?api=status&t='+encodeURIComponent(t),{credentials:'omit',redirect:'follow'})
+  .then(function(r){return r.json();})
+  .then(function(d){
+    if(!d.ok){show('Заявка не найдена','<p>'+esc(d.error)+'</p>');return;}
+    function row(k,v){return '<tr><th>'+k+'</th><td>'+v+'</td></tr>';}
+    show(d.title,'<table>'+(d.num?row('Номер',esc(d.num)):'')+
+      row('Этап','<b>'+esc(d.stage)+'</b>')+
+      row('Срок',esc(d.due)+(d.late?' <span class="late">просрочено</span>':''))+
+      row('Исполнитель',esc(d.who))+'</table><p class="muted">Обновлено: '+esc(d.updated)+' (МСК)</p>');
+  })
+  .catch(function(){show('Не удалось загрузить статус','<p>Обновите страницу через минуту.</p>');});
+</script></body></html>
