@@ -139,7 +139,7 @@ function gsr() {
   });
   return o;
 }
-var P = '', PS = '', PK = '', CODE = '', SITES = [], D = null, TAB = 'plan', MI = 0, FLT = 'all', Q = '', CF = 'all', VIEW = 'cards';
+var P = '', PS = '', PK = '', CODE = '', SITES = [], D = null, TAB = 'plan', MI = 0, FLT = 'all', PF = 'plan', Q = '', CF = 'all', VIEW = 'cards';
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var $ = function (id) { return document.getElementById(id); };
 
@@ -181,7 +181,7 @@ function load() {
 }
 function nav() {
   var t = [['plan', 'План'], ['cal', 'Календарь'], ['day', 'Витрина сегодня']];
-  if (D.push) t.push(['push', 'Push к отправке']);
+  if (D.push) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
   t.push(['help', 'Как пользоваться']);
   $('nav').innerHTML = t.map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('');
@@ -354,6 +354,7 @@ function lenta(s) {
 
 /* ── Push ── */
 function rPush() {
+  if (D.pushRo) return rPushRo();
   var h = '<div class="bar meta">Кампанию в AppMetrica назовите точно как в первой строке карточки — по названию мы считаем статистику. После отправки отметьте «Отправлено».</div>';
   var main = D.push.filter(function (x) { return !x.miss; }), miss = D.push.filter(function (x) { return x.miss; });
   if (!main.length) h += '<div class="empty">Push к отправке нет</div>';
@@ -408,6 +409,31 @@ function saveMiss(i, sent) {
       s.innerHTML = sent ? '✓ отмечено: отправлен ' + esc(ru(d)) + ' под названием <span class="mono">' + esc(nm) + '</span>' : '✓ вернём в план — назовите кампанию <span class="mono">' + esc(pushName(d, tm, x.title)) + '</span>. В списке «к отправке» появится после обновления плана (до 10 мин)'; })
     .withFailureHandler(function (e) { s.className = 'err'; s.textContent = e.message; }).pw_push(P, x.id, !!sent, note, w, nd, nm);
 }
+/* 01d. Push только для просмотра (пуши шлём мы): фильтр и комментарий */
+function rPushRo() {
+  var n = { plan: 0, sent: 0, all: D.push.length }; D.push.forEach(function (x) { n[x.sent ? 'sent' : 'plan']++; });
+  var h = '<div class="bar">' + [['plan', 'Запланированные'], ['sent', 'Отправленные'], ['all', 'Все']].map(function (f) {
+    return '<button class="chip' + (PF === f[0] ? ' on' : '') + '" onclick="PF=\'' + f[0] + '\';render()">' + f[1] + ' · ' + n[f[0]] + '</button>'; }).join(' ') +
+    '<span class="meta">Push отправляем мы. Вопрос или правка к тексту — комментарием под карточкой.</span></div>';
+  var L = D.push.filter(function (x) { return PF === 'all' || (PF === 'sent') === !!x.sent; });
+  if (PF === 'sent') L = L.slice().reverse();
+  if (!L.length) h += '<div class="empty">Нет push</div>';
+  h += '<div class="push">' + L.map(function (x) { var i = D.push.indexOf(x);
+    return '<div class="card"><div class="row" style="justify-content:space-between"><b>' + esc(x.date + ' ' + x.time) + '</b>' +
+      '<span class="pill ' + (x.sent ? 'st-размещено' : 'st-запланировано') + '">' + (x.sent ? 'отправлен' : 'запланирован') + '</span></div>' +
+      '<div class="meta">' + esc(x.title + (x.src ? ' · ' + x.src : '') + (x.aud ? ' · ' + x.aud : '')) + '</div>' +
+      '<div><b>' + esc(x.head) + '</b><div class="tag">' + esc(x.text) + '</div></div>' +
+      (D.ro ? '' : '<div class="pbot"><div class="cml">Комментарий</div><textarea id="pn' + i + '" placeholder="Комментарий к push">' + esc(x.note) + '</textarea>' +
+      '<div class="row"><button class="btn" onclick="savePushNote(' + i + ')">Сохранить</button><span id="pr' + i + '"></span></div></div>') + '</div>';
+  }).join('') + '</div>';
+  $('main').innerHTML = h;
+}
+function savePushNote(i) {
+  var x = D.push[i], s = $('pr' + i), note = $('pn' + i).value, w = who(s); if (!w) return;
+  s.className = ''; s.textContent = 'сохраняем…';
+  gsr().withSuccessHandler(function () { x.note = note; s.className = 'ok'; s.textContent = '✓ сохранено'; })
+    .withFailureHandler(function (e) { s.className = 'err'; s.textContent = e.message; }).pw_push(P, x.id, x.sent, note, w, '');
+}
 function savePush(i) {
   var x = D.push[i], s = $('pr' + i), sent = $('ps' + i).checked, note = $('pn' + i).value, nd = '', w = who(s); if (!w) return;
   s.className = ''; s.textContent = 'сохраняем…';
@@ -449,7 +475,7 @@ function rHelp() {
     '<p><b>План</b> — что мы продвигаем в месяце: баннеры (карусель, главная премьера, стрип; «м.N» — место), popup (даты показа), push (дата и время). Статус «запланировано» — ещё не началось, «размещено» — хотя бы один формат уже идёт или прошёл. CTR и open rate появляются после размещения.</p>' +
     (D.ro ? '' : '<p><b>Комментарий</b> — под каждым тайтлом. Мы видим его в своём плане и ответим правкой или письмом.</p>') +
     '<p><b>Календарь</b> — те же форматы по дням месяца. <b>Витрина сегодня</b> — что фактически стоит на главном экране.</p>' +
-    (D.push ? '<p><b>Push к отправке</b> — готовые тексты и диплинки; кампанию в AppMetrica называйте как в карточке, после отправки отметьте «Отправлено».</p>' : '') +
+    (D.push && D.pushRo ? '<p><b>Push</b> — тексты push, которые отправляем мы: запланированные и отправленные с начала месяца. Есть вопрос или правка к тексту — оставьте комментарий под карточкой.</p>' : '') + (D.push && !D.pushRo ? '<p><b>Push к отправке</b> — готовые тексты и диплинки; кампанию в AppMetrica называйте как в карточке, после отправки отметьте «Отправлено».</p>' : '') +
     (D.props ? '<p><b>Предложить тайтл</b> — форма и список ваших предложений со статусами.</p>' : '') +
     '<p class="meta">Показано только запланированное. Данные обновляются несколько раз в день (время — справа вверху).</p></div></div>';
 }
