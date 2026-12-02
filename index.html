@@ -288,11 +288,18 @@ function rCal() {
   for (var d = 1; d <= nd; d++) { var dt = new Date(m.y, m.m, d), we = dt.getDay() % 6 === 0, td = dt.toDateString() === now.toDateString();
     th += '<th class="' + (td ? 'td' : we ? 'we' : '') + '">' + d + '<br>' + wd[dt.getDay()] + '</th>'; }
   th += '</tr>';
-  var items = [];
-  m.rows.forEach(function (r) {
+  var items = [], m1 = new Date(m.y, m.m, 1);
+  // 02b: тайтлы прошлого месяца, чьи размещения заходят в этот месяц (карусель / стрип / popup ещё идут) — тоже в календарь
+  var pm = D.months.filter(function (x) { return (x.y * 12 + x.m) === (m.y * 12 + m.m - 1); })[0], own = {};
+  m.rows.forEach(function (r) { own[nk(r['Название'])] = 1; });
+  var src = m.rows.map(function (r) { return [r, m]; });
+  if (pm) pm.rows.forEach(function (r) { if (!own[nk(r['Название'])]) src.push([r, pm, 1]); });
+  src.forEach(function (rm) {
+    var r = rm[0];
     [['Баннеры', 'ban', 'баннер'], ['Popup', 'pop', 'popup'], ['Push', 'push', 'push']].forEach(function (f) {
       var sv = r['Сущность'] === 'служебное уведомление';
-      segs(r[f[0]], m).forEach(function (s) {
+      segs(r[f[0]], rm[1]).forEach(function (s) {
+        if (rm[2] && s.b < m1) return; // прошлый месяц — только то, что заходит в этот
         var k = kindOf(f[1], s.label);
         if (CF !== 'all' && CF !== k) return;
         var live = s.a <= t0 && s.b >= t0, pos = live && POS[k] ? POS[k][nk(r['Название'])] : 0;
