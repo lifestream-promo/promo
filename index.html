@@ -198,6 +198,7 @@ function monthBar() {
 /* ── План ── */
 function rPlan() {
   var m = D.months[MI]; if (!m) { $('main').innerHTML = '<div class="empty">План пока пуст</div>'; return; }
+  if (m.noPlan) { $('main').innerHTML = '<div class="bar">' + monthBar() + '</div><div class="empty">Плана этого месяца нет в файле площадки — записи внешнего промо смотрите во вкладках «В работе» и «Итоги»</div>'; return; } // 10a
   var isSvc = function (r) { return r['Сущность'] === 'служебное уведомление'; };
   var all = m.rows; m = { name: m.name, y: m.y, m: m.m, rows: all.filter(function (r) { return !isSvc(r); }) };
   var svcRows = all.filter(isSvc);
@@ -494,15 +495,17 @@ function exNum(x) { if (x === '' || x == null) return null; var n = typeof x ===
 function exFmt(n) { if (n == null) return ''; var p = String(Math.round(n * 100) / 100).split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (p[1] ? ',' + p[1] : ''); }
 function exD(x) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x || '')); return m ? m[3] + '.' + m[2] : ''; }
 function exSum(a) {
-  var s = { n: a.length, done: 0, impr: null, clk: null, inst: null, buy: null, ctr: null };
-  a.forEach(function (r) { if (r['Проведено']) s.done++; [['impr', 'Показы'], ['clk', 'Клики'], ['inst', 'Установки'], ['buy', 'Покупки']].forEach(function (x) { var v = exNum(r[x[1]]); if (v !== null) s[x[0]] = (s[x[0]] || 0) + v; }); });
+  var s = { n: a.length, done: 0, impr: null, clk: null, inst: null, buy: null, ctr: null, plan: null, fact: null }; // 10d: + план / факт новых
+  a.forEach(function (r) { if (r['Проведено']) s.done++; [['impr', 'Показы'], ['clk', 'Клики'], ['inst', 'Установки'], ['buy', 'Покупки'], ['plan', 'План, новых пользователей'], ['fact', 'Факт, новых пользователей']].forEach(function (x) { var v = exNum(r[x[1]]); if (v !== null) s[x[0]] = (s[x[0]] || 0) + v; }); });
   if (s.impr && s.clk !== null) s.ctr = Math.round(s.clk / s.impr * 10000) / 100;
   else { var c = a.map(function (r) { return exNum(r['CTR, %']); }).filter(function (x) { return x !== null; }); if (c.length === 1) s.ctr = c[0]; }
   return s;
 }
 function exNums(s) {
   var p = []; if (s.impr !== null) p.push('показы ' + exFmt(s.impr)); if (s.clk !== null) p.push('клики ' + exFmt(s.clk)); if (s.ctr !== null) p.push('CTR ' + exFmt(s.ctr) + '%');
-  if (s.inst !== null) p.push('установки ' + exFmt(s.inst)); if (s.buy !== null) p.push('покупки ' + exFmt(s.buy)); return p.join(' · ');
+  if (s.inst !== null) p.push('установки ' + exFmt(s.inst)); if (s.buy !== null) p.push('покупки ' + exFmt(s.buy));
+  if (s.fact !== null) p.push('новых ' + exFmt(s.fact) + (s.plan !== null ? ' из ' + exFmt(s.plan) + ' по плану' : '')); else if (s.plan !== null) p.push('план новых ' + exFmt(s.plan)); // 10d
+  return p.join(' · ');
 }
 function exStatus(r) {
   if (!r) return ''; var st = r['Статус'];
@@ -585,16 +588,21 @@ function exForm(r, x) {
     '<label>Начало <input id="f_d0" type="date" value="' + v('Начало') + '"></label><label>Конец <input id="f_d1" type="date" value="' + v('Конец') + '"></label>' +
     '<label>Кто запускает ' + sel('f_run', EXRUN, x['Кто запускает']) + '</label><label>Цель ' + sel('f_goal', EXGOAL, x['Целевой показатель']) + '</label>' +
     '<label class="wide">Ссылка / UTM <input id="f_url" value="' + v('Ссылка / UTM') + '"></label>' +
+    '<label class="wide">Трекер AppMetrica <input id="f_track" value="' + v('Трекер AppMetrica') + '" placeholder="ссылка трекера или его название, если запускаем мы"></label>' +
+    '<label>План, новых пользователей <input id="f_plan" inputmode="decimal" value="' + v('План, новых пользователей') + '" placeholder="сколько ждём"></label>' +
     '<label class="wide chk"><span><input id="f_done" type="checkbox"' + (x['Проведено'] ? ' checked' : '') + '> Промо проведено</span></label>' +
     EXN.map(function (n) { return '<label>' + n[1] + ' <input id="f_' + n[0] + '" inputmode="decimal" value="' + v(n[1]) + '" placeholder="необязательно"></label>'; }).join('') +
-    '<div class="meta wide">Цифры необязательны. CTR посчитаем сами из показов и кликов, если оставить его пустым.</div>' +
+    '<label>Факт, новых пользователей <input id="f_fact" inputmode="decimal" value="' + v('Факт, новых пользователей') + '" placeholder="установки / подписки / триалы"></label>' +
+    '<label>Замер: с <input id="f_m0" type="date" value="' + v('Замер: с') + '"></label><label>Замер: по <input id="f_m1" type="date" value="' + v('Замер: по') + '"></label>' +
+    '<div class="meta wide">Цифры необязательны. CTR посчитаем сами из показов и кликов, если оставить его пустым. «Факт, новых» — главный итог (по цели активности); «Замер» — за какие дни он посчитан.</div>' +
     '<label class="wide">Комментарий <input id="f_note" value="' + v('Комментарий') + '"></label>' +
     '<div class="row"><button class="btn" onclick="exActSave(\'' + q(r.id) + '\',\'' + q(x.id || '') + '\')">Сохранить</button><button class="btn ghost" onclick="EXF=null;render()">Отмена</button>' +
     (x.id ? '<button class="btn ghost" style="margin-left:auto;color:#c62828" onclick="if(confirm(\'Удалить активность?\'))exSave(\'actDel\',{id:\'' + q(x.id) + '\'},\'fs\')">Удалить</button>' : '') + '<span id="fs"></span></div></div>';
 }
 function exActSave(rec, id) {
   var o = { rec: rec, id: id, inv: $('f_inv').value, place: $('f_place').value, d0: $('f_d0').value, d1: $('f_d1').value, runby: $('f_run').value, goal: $('f_goal').value,
-    url: $('f_url').value, note: $('f_note').value, done: $('f_done').checked };
+    url: $('f_url').value, note: $('f_note').value, done: $('f_done').checked,
+    track: $('f_track').value, plan: $('f_plan').value, fact: $('f_fact').value, m0: $('f_m0').value, m1: $('f_m1').value }; // 10d
   EXN.forEach(function (n) { o[n[0]] = $('f_' + n[0]).value; });
   exSave('act', o, 'fs');
 }
@@ -604,7 +612,7 @@ function rSum() {
   var m = D.months[MI]; if (!m) return exNoMonth();
   var rs = exRecs(m).filter(function (r) { return r['Статус'] === 'принято'; }), all = [];
   var c = function (n) { return '<td class="k">' + (n == null ? '<span class="meta">—</span>' : esc(exFmt(n))) + '</td>'; };
-  var row = function (name, a, inv) { var s = exSum(a); return '<td>' + inv + '</td><td class="k">' + s.n + '</td><td class="k">' + s.done + '</td>' + c(s.impr) + c(s.clk) + c(s.ctr) + c(s.inst) + c(s.buy); };
+  var row = function (name, a, inv) { var s = exSum(a); return '<td>' + inv + '</td><td class="k">' + s.n + '</td><td class="k">' + s.done + '</td>' + c(s.impr) + c(s.clk) + c(s.ctr) + c(s.inst) + c(s.buy) + c(s.plan) + c(s.fact); }; // 10d
   var body = rs.map(function (r) {
     var a = exActs(r.id); all = all.concat(a);
     var inv = a.map(function (x) { return [x['Тип инвентаря'], x['Площадка']].filter(String).join(': '); }).filter(String).join('; ');
@@ -612,9 +620,9 @@ function rSum() {
   }).join('');
   var S = exSum(all), h = '<div class="bar">' + monthBar() + '</div><div class="stats">' + exStat(rs.length, 'тайтлов') + exStat(S.done + ' / ' + S.n, 'проведено / активностей') +
     exStat(S.impr !== null ? exFmt(S.impr) : '—', 'показов') + exStat(S.ctr !== null ? exFmt(S.ctr) + '%' : '—', 'CTR') + exStat(S.inst !== null ? exFmt(S.inst) : '—', 'установок') +
-    exStat(S.buy !== null ? exFmt(S.buy) : '—', 'покупок') + '</div>';
+    exStat(S.buy !== null ? exFmt(S.buy) : '—', 'покупок') + exStat(S.fact !== null ? exFmt(S.fact) + (S.plan !== null ? ' / ' + exFmt(S.plan) : '') : '—', S.plan !== null ? 'новых: факт / план' : 'новых пользователей') + '</div>';
   if (!rs.length) { $('main').innerHTML = h + '<div class="empty">В этом месяце итогов нет</div>'; return; }
-  h += '<div class="lst"><table><tr><th>Тайтл</th><th>Инвентарь и площадки</th><th class="k">Актив.</th><th class="k">Проведено</th><th class="k">Показы</th><th class="k">Клики</th><th class="k">CTR, %</th><th class="k">Установки</th><th class="k">Покупки</th></tr>' +
+  h += '<div class="lst"><table><tr><th>Тайтл</th><th>Инвентарь и площадки</th><th class="k">Актив.</th><th class="k">Проведено</th><th class="k">Показы</th><th class="k">Клики</th><th class="k">CTR, %</th><th class="k">Установки</th><th class="k">Покупки</th><th class="k">План новых</th><th class="k">Факт новых</th></tr>' +
     body + '<tr class="tot"><td class="n">Итого</td>' + row('', all, '') + '</tr></table></div><div class="meta" style="margin-top:8px">CTR в итогах — из сумм показов и кликов. Пустые цифры не считаются нулём.</div>';
   $('main').innerHTML = h;
 }
@@ -634,8 +642,9 @@ function rHelpMkt() { // 10a
   $('main').innerHTML = '<div class="sec"><h4>Как пользоваться — внешнее промо</h4><div style="padding:14px 18px;line-height:1.6">' +
     '<p><b>План месяца</b> — что площадка продвигает внутри приложения (баннеры, popup, push) и статус внешнего промо по тайтлу. Только просмотр.</p>' +
     '<p><b>Рекомендации</b> — тайтлы, которые редакция предлагает для промо вне приложения. Примите или отклоните с причиной. «Своё промо» — тайтл, который вы берёте сами.</p>' +
-    '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно.</p>' +
+    '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно. Главный итог — «Факт, новых пользователей» (по цели активности: установки, подписки или триалы) и период замера; «План, новых» — сколько ждали. Если запускаем мы — укажите трекер AppMetrica.</p>' +
     '<p><b>Итоги</b> — сводка месяца по тайтлам.</p>' +
+    '<p><b>Месяцы</b> — прошлый (целиком, можно дописать итоги), текущий, следующий и все месяцы, где уже есть ваши записи.</p>' +
     '<p class="meta">Записи подписываются именем из поля вверху. Редакция видит статус в своём плане в течение 10 минут после сохранения. Оператору эти данные не показываются.</p></div></div>';
 }
 </script>
