@@ -110,6 +110,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 @media(max-width:600px){table.g td.t,table.g th.t{width:150px;min-width:150px;max-width:150px}.top{padding:12px 14px}nav{padding:0 14px}.logo{height:30px}.cards,.push{grid-template-columns:1fr}table.g td.f,table.g td.src,table.g td.inf{display:none}}
 .exform{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;align-items:end}.exform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .exform input,.exform select{font:13px var(--font);padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}.exform .wide,.exform .row{grid-column:1/-1}.exform .chk span{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px}
+.exdl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.exdl code{font-size:12px;background:var(--soft);padding:4px 8px;border-radius:6px;word-break:break-all} /* 10g */
 .exbox{background:var(--soft);border-radius:12px;padding:14px}.exact td{vertical-align:top}.lst tr.tot td{font-weight:600;background:var(--soft)} /* 10a: веб маркетолога */
 .who{font-size:12px;color:var(--topInk,#fff);display:flex;align-items:center;gap:6px;margin-right:10px}.who input{font:inherit;padding:4px 8px;border:1px solid #ccc;border-radius:6px;width:150px;color:#1c2430}
 </style>
@@ -572,12 +573,23 @@ function rWork() {
     var open = EXF && EXF.rec === r.id;
     return '<div class="sec" style="margin-bottom:16px"><h4>' + esc(r['Название']) + ' <span class="meta" style="font-weight:400">· ' + esc([r['Источник'], r['Откуда'] === 'маркетинг' ? 'своё промо' : 'от редакции', pr['Дата релиза'] && 'релиз ' + pr['Дата релиза']].filter(Boolean).join(' · ')) + '</span></h4>' +
       '<div style="padding:12px 18px;display:flex;flex-direction:column;gap:10px"><div><span class="pill st-запланировано">' + esc(exStatus(r)) + '</span></div>' +
-      (r['Комментарий редакции'] ? '<div class="reply"><b>Редакция:</b> ' + esc(r['Комментарий редакции']) + '</div>' : '') + t +
+      (r['Комментарий редакции'] ? '<div class="reply"><b>Редакция:</b> ' + esc(r['Комментарий редакции']) + '</div>' : '') + exDl(r) + t +
       (open ? exForm(r, EXF.id ? a.filter(function (x) { return x.id === EXF.id; })[0] : null) : '<div class="row"><button class="btn" onclick="EXF={rec:\'' + q(r.id) + '\',id:null};render()">+ Активность</button></div>') +
       '<div class="cml">Комментарий маркетинга (видит редакция)</div><div class="row"><input id="mn' + i + '" class="search" style="flex:1" value="' + esc(r['Комментарий маркетинга']) + '">' +
       '<button class="btn ghost" onclick="exSave(\'note\',{id:\'' + q(r.id) + '\',text:$(\'mn' + i + '\').value},\'mns' + i + '\')">Сохранить</button><span id="mns' + i + '"></span></div></div></div>';
   }).join('');
   $('main').innerHTML = h;
+}
+/** 10g. Диплинк тайтла для трекера AppMetrica: готовая строка + «Скопировать». Ищет площадка (каталог, popup / push) в течение 10 минут. */
+function exDl(r) {
+  var d = r['Диплинк'];
+  if (!d) return '<div class="meta">Диплинк для трекера AppMetrica ещё не найден — площадка ищет его по каталогу; если не появится, возьмите ссылку на тайтл с портала</div>';
+  return '<div class="exdl"><span class="meta">Диплинк для трекера AppMetrica (вставьте при создании трекера):</span><code>' + esc(d) + '</code>' +
+    '<button class="btn ghost" onclick="exCopy(this,\'' + q(d) + '\')">Скопировать</button></div>';
+}
+function exCopy(b, t) {
+  var ok = function () { b.textContent = '✓ скопировано'; setTimeout(function () { b.textContent = 'Скопировать'; }, 2000); };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(ok, function () { prompt('Скопируйте:', t); }); else prompt('Скопируйте:', t);
 }
 function exForm(r, x) {
   x = x || {}; var v = function (k) { return esc(x[k] == null ? '' : x[k]); };
@@ -585,8 +597,7 @@ function exForm(r, x) {
   var chs = exInv('канал').filter(function (c) { return !/^нет$/i.test(String(c['Статус'] || '')); }).map(function (c) { return c['Канал']; });
   var lst = chs.concat(EXINV.filter(function (o) { return chs.indexOf(o) < 0; })); // 10e: сначала каналы из справочника площадки
   return '<div class="exform exbox"><datalist id="exinv">' + lst.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' +
-    '<datalist id="extrk">' + exInv('трекер').concat(exInv('канал')).filter(function (t) { return t['Трекер AppMetrica'] || t['Короткая ссылка']; }).map(function (t) {
-      return '<option value="' + esc(t['Короткая ссылка'] || t['Трекер AppMetrica']) + '">' + esc(t['Канал']) + '</option>'; }).join('') + '</datalist>' +
+    '<datalist id="extrk">' + exTrkOpts(x['Тип инвентаря']) + '</datalist>' +
     '<label>Тип инвентаря * <input id="f_inv" list="exinv" value="' + v('Тип инвентаря') + '" placeholder="канал из справочника или свой" onchange="exInvPick()"></label>' +
     '<label>Площадка <input id="f_place" value="' + v('Площадка') + '" placeholder="где: Instagram, Telegram-канал…"></label>' +
     '<label>Начало <input id="f_d0" type="date" value="' + v('Начало') + '"></label><label>Конец <input id="f_d1" type="date" value="' + v('Конец') + '"></label>' +
@@ -614,8 +625,16 @@ function exActSave(rec, id) {
 /* 10e. Справочник внешнего инвентаря площадки: каналы и трекеры AppMetrica */
 var EXI = null;
 function exInv(kind) { return (D.ext && D.ext.inv || []).filter(function (r) { return !kind || r['Вид'] === kind; }); }
-function exInvPick() { // канал выбран — подставить его трекер, если поле пустое
+/** 10f. Трекеры для списка в форме: сначала трекеры выбранного канала («Канал трекера»), за ними остальные. */
+function exTrkOpts(ch) {
+  var all = exInv('трекер').concat(exInv('канал')).filter(function (t) { return t['Трекер AppMetrica'] || t['Короткая ссылка']; });
+  var mine = ch ? all.filter(function (t) { return t['Канал трекера'] === ch || (t['Вид'] === 'канал' && t['Канал'] === ch); }) : [];
+  return mine.concat(all.filter(function (t) { return mine.indexOf(t) < 0; })).map(function (t) {
+    return '<option value="' + esc(t['Короткая ссылка'] || t['Трекер AppMetrica']) + '">' + esc(t['Канал']) + '</option>'; }).join('');
+}
+function exInvPick() { // канал выбран — трекеры канала наверх списка; трекер канала подставить, если поле пустое
   var c = exInv('канал').filter(function (r) { return r['Канал'] === $('f_inv').value; })[0];
+  $('extrk').innerHTML = exTrkOpts($('f_inv').value);
   if (c && !$('f_track').value) $('f_track').value = c['Короткая ссылка'] || c['Трекер AppMetrica'] || '';
 }
 function rInv() {
@@ -627,8 +646,8 @@ function rInv() {
       return '<tr><td class="n">' + esc(r['Канал']) + '</td><td>' + esc(r['Чей']) + '</td><td>' + esc(r['Статус']) + '</td><td>' + esc(r['Цель']) + '</td><td>' + esc(r['Бенчмарк конверсии']) + '</td><td>' + lk(r['Короткая ссылка'] || r['Трекер AppMetrica']) + '</td><td>' + esc(r['Комментарий']) + '</td><td>' + ed(r) + '</td></tr>'; }).join('') + '</table></div>'
       : '<div class="empty">Каналов пока нет — добавьте первый</div>') + '</div>';
   h += '<div class="sec" style="margin-top:16px"><h4>Трекеры AppMetrica <button class="btn" style="float:right" onclick="EXI={kind:\'трекер\'};rInv()">+ Трекер</button></h4>' + (EXI && EXI.kind === 'трекер' ? exInvForm() : '') +
-    (tr.length ? '<div class="lst"><table><tr><th>Трекер</th><th>Короткая ссылка</th><th>Ссылка AppMetrica</th><th>Комментарий</th><th></th></tr>' + tr.map(function (r) {
-      return '<tr><td class="n">' + esc(r['Канал']) + '</td><td>' + lk(r['Короткая ссылка']) + '</td><td>' + lk(r['Трекер AppMetrica']) + '</td><td>' + esc(r['Комментарий']) + '</td><td>' + ed(r) + '</td></tr>'; }).join('') + '</table></div>'
+    (tr.length ? '<div class="lst"><table><tr><th>Трекер</th><th>Канал</th><th>Короткая ссылка</th><th>Ссылка AppMetrica</th><th>Комментарий</th><th></th></tr>' + tr.map(function (r) {
+      return '<tr><td class="n">' + esc(r['Канал']) + '</td><td>' + esc(r['Канал трекера']) + '</td><td>' + lk(r['Короткая ссылка']) + '</td><td>' + lk(r['Трекер AppMetrica']) + '</td><td>' + esc(r['Комментарий']) + '</td><td>' + ed(r) + '</td></tr>'; }).join('') + '</table></div>'
       : '<div class="empty">Трекеров пока нет. Трекер создаётся в AppMetrica (Трекинг → Создать трекер), сюда — его ссылка</div>') + '</div>';
   $('main').innerHTML = h;
 }
@@ -636,6 +655,8 @@ function exInvForm() {
   var x = EXI.id ? exInv().filter(function (r) { return r.id === EXI.id; })[0] || {} : {}, v = function (k) { return esc(x[k] == null ? '' : x[k]); }, tr = EXI.kind === 'трекер';
   return '<div class="exform exbox" style="margin:12px 18px">' +
     '<label class="wide">' + (tr ? 'Название трекера *' : 'Канал *') + ' <input id="i_name" value="' + v('Канал') + '" placeholder="' + (tr ? 'SMS Tails, Push на soft bundle…' : 'SMS: Bulk, App: Stories, SMM…') + '"></label>' +
+    (tr ? '<label class="wide">Канал (для какого канала трекер) <input id="i_chan" list="exchs" value="' + v('Канал трекера') + '"><datalist id="exchs">' +
+      exInv('канал').map(function (c) { return '<option value="' + esc(c['Канал']) + '">'; }).join('') + '</datalist></label>' : '') +
     (tr ? '' : '<label>Чей <input id="i_owner" list="exown" value="' + v('Чей') + '"><datalist id="exown"><option value="CVM оператора"><option value="BigData оператора"><option value="маркетинг Лайфстрим"></datalist></label>' +
       '<label>Статус <select id="i_status">' + ['работает', 'в процессе', 'нет'].map(function (o) { return '<option' + (o === x['Статус'] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></label>' +
       '<label>Цель <input id="i_goal" value="' + v('Цель') + '" placeholder="установка, триал, покупка"></label><label>Бенчмарк конверсии <input id="i_bench" value="' + v('Бенчмарк конверсии') + '" placeholder="например, 1,5% в триал"></label>') +
@@ -648,7 +669,7 @@ function exInvForm() {
 function exInvSave() {
   var g = function (id) { var e = $(id); return e ? e.value : ''; };
   exSave('inv', { id: EXI.id || '', kind: EXI.kind, name: g('i_name'), owner: g('i_owner'), status: g('i_status'), goal: g('i_goal'), bench: g('i_bench'),
-    track: g('i_track'), short: g('i_short'), links: g('i_links'), note: g('i_note') }, 'is');
+    track: g('i_track'), short: g('i_short'), links: g('i_links'), note: g('i_note'), chan: g('i_chan') }, 'is');
 }
 
 /* Итоги месяца по тайтлам */
@@ -686,8 +707,8 @@ function rHelpMkt() { // 10a
   $('main').innerHTML = '<div class="sec"><h4>Как пользоваться — внешнее промо</h4><div style="padding:14px 18px;line-height:1.6">' +
     '<p><b>План месяца</b> — что площадка продвигает внутри приложения (баннеры, popup, push) и статус внешнего промо по тайтлу. Только просмотр.</p>' +
     '<p><b>Рекомендации</b> — тайтлы, которые редакция предлагает для промо вне приложения. Примите или отклоните с причиной. «Своё промо» — тайтл, который вы берёте сами.</p>' +
-    '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно. Главный итог — «Факт, новых пользователей» (по цели активности: установки, подписки или триалы) и период замера; «План, новых» — сколько ждали. Если запускаем мы — укажите трекер AppMetrica.</p>' +
-    '<p><b>Инвентарь</b> — справочник площадки: каналы (чей, статус, цель, бенчмарк конверсии) и трекеры AppMetrica. Канал из справочника выбирается в форме активности, его трекер подставляется сам. Нового канала нет — добавьте его здесь. Трекер создаётся в AppMetrica (Трекинг → Создать трекер), сюда вписывается его ссылка.</p>' +
+    '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно. Главный итог — «Факт, новых пользователей» (по цели активности: установки, подписки или триалы) и период замера; «План, новых» — сколько ждали. Если запускаем мы — укажите трекер AppMetrica. Диплинк тайтла для нового трекера — над активностями тайтла, кнопка «Скопировать»: вставьте его при создании трекера в AppMetrica (Трекинг → Создать трекер); один трекер — на один канал и одну аудиторию.</p>' +
+    '<p><b>Инвентарь</b> — справочник площадки: каналы (чей, статус, цель, бенчмарк конверсии) и трекеры AppMetrica. Канал из справочника выбирается в форме активности: его трекеры встают первыми в списке, трекер самого канала подставляется сам. Новый трекер, вписанный в активность, сам попадает в справочник. Нового канала нет — добавьте его здесь. Трекер создаётся в AppMetrica (Трекинг → Создать трекер), сюда вписывается его ссылка.</p>' +
     '<p><b>Итоги</b> — сводка месяца по тайтлам.</p>' +
     '<p><b>Месяцы</b> — прошлый (целиком, можно дописать итоги), текущий, следующий и все месяцы, где уже есть ваши записи.</p>' +
     '<p class="meta">Записи подписываются именем из поля вверху. Редакция видит статус в своём плане в течение 10 минут после сохранения. Оператору эти данные не показываются.</p></div></div>';
