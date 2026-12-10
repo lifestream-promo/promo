@@ -108,6 +108,9 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .wide{grid-column:1/-1}
 .loading{padding:60px;text-align:center;color:var(--muted)}
 @media(max-width:600px){table.g td.t,table.g th.t{width:150px;min-width:150px;max-width:150px}.top{padding:12px 14px}nav{padding:0 14px}.logo{height:30px}.cards,.push{grid-template-columns:1fr}table.g td.f,table.g td.src,table.g td.inf{display:none}}
+.exform{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px 14px;align-items:end}.exform label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.exform input,.exform select{font:13px var(--font);padding:6px 8px;border:1px solid var(--line);border-radius:8px;color:var(--ink);background:#fff}.exform .wide,.exform .row{grid-column:1/-1}.exform .chk span{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:13px}
+.exbox{background:var(--soft);border-radius:12px;padding:14px}.exact td{vertical-align:top}.lst tr.tot td{font-weight:600;background:var(--soft)} /* 10a: веб маркетолога */
 .who{font-size:12px;color:var(--topInk,#fff);display:flex;align-items:center;gap:6px;margin-right:10px}.who input{font:inherit;padding:4px 8px;border:1px solid #ccc;border-radius:6px;width:150px;color:#1c2430}
 </style>
 
@@ -130,7 +133,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 var API = 'https://script.google.com/macros/s/AKfycbx-zxX61Ur7BSWDLnlcCfTFGeIbmQ8ElYGD7d_edu2pGvB-ZYa-bc9ixjn3sCYn_6zR/exec';
 function gsr() {
   var ok = function () {}, er = function (e) { alert(e.message); }, o = { withSuccessHandler: function (f) { ok = f; return o; }, withFailureHandler: function (f) { er = f; return o; } };
-  ['pw_init', 'pw_data', 'pw_comment', 'pw_push', 'pw_propose', 'pw_url'].forEach(function (n) {
+  ['pw_init', 'pw_data', 'pw_comment', 'pw_push', 'pw_propose', 'pw_url', 'pw_ext', 'pw_extSave'].forEach(function (n) {
     o[n] = function () { var a = [].slice.call(arguments);
       fetch(API + '?api=' + n + '&a=' + encodeURIComponent(JSON.stringify(a)), { credentials: 'omit', redirect: 'follow' })
         .then(function (r) { return r.json(); })
@@ -176,17 +179,18 @@ function who(s) {
 function load() {
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
-    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props) $('who').parentNode.style.display = 'none'; nav(); render(); })
+    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt) VIEW = 'list'; nav(); render(); }) // 10a: маркетолог — план только списком
   .withFailureHandler(function (e) { $('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).pw_data(P);
 }
 function nav() {
   var t = [['plan', 'План'], ['cal', 'Календарь'], ['day', 'Витрина сегодня']];
-  if (D.push) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
+  if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги']]; // 10a: веб маркетолога
+  if (D.push && !D.mkt) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
   t.push(['help', 'Как пользоваться']);
   $('nav').innerHTML = t.map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('');
 }
-function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp })[TAB](); }
+function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum })[TAB](); } // 10a: + вкладки маркетолога
 function monthBar() {
   return D.months.map(function (m, i) { return '<button class="chip' + (i === MI ? ' on' : '') + '" onclick="MI=' + i + ';render()">' + esc(m.name) + '</button>'; }).join('');
 }
@@ -208,8 +212,8 @@ function rPlan() {
   h += '<div class="bar">' + [['all', 'Все'], ['запланировано', 'Запланировано'], ['размещено', 'Размещено']].map(function (x) {
     return '<button class="chip' + (FLT === x[0] ? ' on' : '') + '" onclick="FLT=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('') +
     '<input class="search" placeholder="Поиск по названию или источнику" value="' + esc(Q) + '" oninput="Q=this.value;clearTimeout(window._q);window._q=setTimeout(render,250)">' +
-    '<span class="sp2"></span>' + [['cards', 'Карточки'], ['list', 'Списком']].map(function (x) {
-    return '<button class="chip' + (VIEW === x[0] ? ' on' : '') + '" onclick="VIEW=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('') + '</div>';
+    (D.mkt ? '' : '<span class="sp2"></span>' + [['cards', 'Карточки'], ['list', 'Списком']].map(function (x) {
+    return '<button class="chip' + (VIEW === x[0] ? ' on' : '') + '" onclick="VIEW=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('')) + '</div>'; // 10a: маркетологу — только список
   var svcH = svcRows.length && FLT === 'all' && !Q ? '<h5 class="grp">Служебные уведомления — не промо, показаны для справки</h5>' +
     '<div class="lst"><table><tr><th>Уведомление</th><th>Показ</th></tr>' + svcRows.map(function (r) { return '<tr><td class="n">' + esc(r['Название']) + '</td><td>' + esc(r['Popup']) + '</td></tr>'; }).join('') + '</table></div>' : '';
   if (!rows.length) { $('main').innerHTML = h + '<div class="empty">Ничего не найдено</div>' + svcH; return; }
@@ -217,11 +221,11 @@ function rPlan() {
     var K = [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'Open rate push']];
     var c = function (v) { return '<td>' + (v ? esc(v) : '<span class="meta">—</span>') + '</td>'; };
     h += '<div class="lst"><table><tr><th>Тайтл</th><th>Источник</th><th>Статус</th><th>Баннеры</th><th>Popup</th><th>Push</th>' +
-      K.map(function (x) { return '<th class="k">' + x[1] + '</th>'; }).join('') + '</tr>' +
+      K.map(function (x) { return '<th class="k">' + x[1] + '</th>'; }).join('') + (D.mkt ? '<th>Внешнее промо</th>' : '') + '</tr>' +
       rows.map(function (r) {
         return '<tr><td class="n">' + esc(r['Название']) + '</td>' + c(r['Источник']) + '<td><span class="pill st-' + esc(r['Статус']) + '">' + esc(r['Статус']) + '</span></td>' +
           c(r['Баннеры']) + c(r['Popup']) + c(r['Push']) +
-          K.map(function (x) { return r[x[0]] ? '<td class="k">' + esc(r[x[0]]) + '</td>' : '<td class="k no">—</td>'; }).join('') + '</tr>';
+          K.map(function (x) { return r[x[0]] ? '<td class="k">' + esc(r[x[0]]) + '</td>' : '<td class="k no">—</td>'; }).join('') + (D.mkt ? c(exStatus(exByKey(m, r['ключ']))) : '') + '</tr>'; // 10a
       }).join('') + '</table></div>';
     $('main').innerHTML = h + svcH; return;
   }
@@ -476,8 +480,148 @@ function propose(ev) {
     .withFailureHandler(function (e) { s.className = 'err'; s.textContent = e.message; }).pw_propose(P, o, w);
 }
 
+/* ── 10a. Маркетолог: внешнее промо (реестр площадки через pw_ext / pw_extSave) ── */
+var EXF = null, EXINV = ['соцсети', 'мессенджеры / Telegram', 'рассылка (email / SMS)', 'наружная реклама', 'сайт / блог', 'инфлюенсеры', 'ТВ / радио', 'баннер у оператора (вне приложения)', 'другое'];
+var EXRUN = ['мы (AppMetrica)', 'оператор', 'другой кабинет'], EXGOAL = ['установка приложения', 'покупка подписки', 'подключение триала'];
+var EXN = [['impr', 'Показы'], ['clk', 'Клики'], ['ctr', 'CTR, %'], ['inst', 'Установки'], ['buy', 'Покупки']];
+function q(x) { return esc(x).replace(/'/g, "\\'"); }
+function exMon(m) { return ('0' + (m.m + 1)).slice(-2) + '.' + m.y; }
+function exRecs(m) { return (D.ext && D.ext.rec || []).filter(function (r) { return String(r['Месяц']) === exMon(m); }); }
+function exActs(id) { return (D.ext && D.ext.act || []).filter(function (a) { return String(a['id рекомендации']) === String(id); }); }
+function exByKey(m, key) { return exRecs(m).filter(function (r) { return String(r['ключ']) === String(key); })[0]; }
+function exPlanRow(m, key) { return D.months[MI].rows.filter(function (r) { return r['ключ'] === key; })[0] || {}; }
+function exNum(x) { if (x === '' || x == null) return null; var n = typeof x === 'number' ? x : parseFloat(String(x).replace(/[\s %]/g, '').replace(',', '.')); return isNaN(n) ? null : n; }
+function exFmt(n) { if (n == null) return ''; var p = String(Math.round(n * 100) / 100).split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (p[1] ? ',' + p[1] : ''); }
+function exD(x) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x || '')); return m ? m[3] + '.' + m[2] : ''; }
+function exSum(a) {
+  var s = { n: a.length, done: 0, impr: null, clk: null, inst: null, buy: null, ctr: null };
+  a.forEach(function (r) { if (r['Проведено']) s.done++; [['impr', 'Показы'], ['clk', 'Клики'], ['inst', 'Установки'], ['buy', 'Покупки']].forEach(function (x) { var v = exNum(r[x[1]]); if (v !== null) s[x[0]] = (s[x[0]] || 0) + v; }); });
+  if (s.impr && s.clk !== null) s.ctr = Math.round(s.clk / s.impr * 10000) / 100;
+  else { var c = a.map(function (r) { return exNum(r['CTR, %']); }).filter(function (x) { return x !== null; }); if (c.length === 1) s.ctr = c[0]; }
+  return s;
+}
+function exNums(s) {
+  var p = []; if (s.impr !== null) p.push('показы ' + exFmt(s.impr)); if (s.clk !== null) p.push('клики ' + exFmt(s.clk)); if (s.ctr !== null) p.push('CTR ' + exFmt(s.ctr) + '%');
+  if (s.inst !== null) p.push('установки ' + exFmt(s.inst)); if (s.buy !== null) p.push('покупки ' + exFmt(s.buy)); return p.join(' · ');
+}
+function exStatus(r) {
+  if (!r) return ''; var st = r['Статус'];
+  if (st === 'отклонено') return 'отклонено' + (r['Причина отказа'] ? ': ' + r['Причина отказа'] : '');
+  if (st !== 'принято') return 'рекомендовано';
+  var a = exActs(r.id); if (!a.length) return 'принято, активностей нет';
+  var s = exSum(a), n = exNums(s);
+  return s.done ? 'проведено' + (s.done < a.length ? ' ' + s.done + ' из ' + a.length : '') + (n ? ': ' + n : '') : 'в работе: ' + a.length + ' актив.';
+}
+function exStat(n, t) { return '<div class="stat"><b>' + n + '</b><span>' + t + '</span></div>'; }
+function exSave(op, o, sid) {
+  var s = $(sid), w = who(s); if (!w) return; s.className = ''; s.textContent = 'сохраняем…';
+  gsr().withSuccessHandler(function (x) { D.ext = x; EXF = null; render(); var t = $('exmsg'); if (t) { t.className = 'ok bar'; t.textContent = '✓ сохранено — в плане площадки обновится в течение 10 минут'; } })
+    .withFailureHandler(function (e) { s.className = 'err'; s.textContent = e.message; }).pw_extSave(P, op, o, w);
+}
+function exNoMonth() { $('main').innerHTML = '<div class="empty">План пока пуст</div>'; }
+
+/* Рекомендации: от редакции ждут решения + своё промо + отклонённые */
+function rRec() {
+  var m = D.months[MI]; if (!m) return exNoMonth();
+  var rs = exRecs(m), wait = rs.filter(function (r) { return r['Статус'] === 'рекомендовано'; }), rej = rs.filter(function (r) { return r['Статус'] === 'отклонено'; });
+  var h = '<div class="bar">' + monthBar() + '</div><div id="exmsg"></div><div class="stats">' + exStat(wait.length, 'ждут решения') +
+    exStat(rs.filter(function (r) { return r['Статус'] === 'принято'; }).length, 'принято в работу') + exStat(rej.length, 'отклонено') + '</div>';
+  h += wait.length ? '<div class="cards">' + wait.map(function (r, i) {
+    var pr = exPlanRow(m, r['ключ']), f = function (k) { return pr[k] ? '<div class="k">' + k + '</div><div class="v">' + esc(pr[k]) + '</div>' : ''; };
+    return '<div class="card"><div><h3>' + esc(r['Название']) + '</h3><div class="meta">' + esc([r['Источник'], pr['Сущность'], pr['Дата релиза'] && 'релиз ' + pr['Дата релиза']].filter(Boolean).join(' · ')) + '</div></div>' +
+      (r['Комментарий редакции'] ? '<div class="reply"><b>Редакция:</b> ' + esc(r['Комментарий редакции']) + '</div>' : '') +
+      (pr['Баннеры'] || pr['Popup'] || pr['Push'] ? '<div class="cml">В приложении</div><div class="fmt">' + f('Баннеры') + f('Popup') + f('Push') + '</div>' : '') +
+      '<div class="pbot"><div class="row"><button class="btn" onclick="exSave(\'accept\',{id:\'' + q(r.id) + '\'},\'rs' + i + '\')">Принять</button>' +
+      '<input id="rj' + i + '" class="search" style="min-width:0;flex:1" placeholder="Причина, если отклоняете">' +
+      '<button class="btn ghost" onclick="exSave(\'reject\',{id:\'' + q(r.id) + '\',reason:$(\'rj' + i + '\').value},\'rs' + i + '\')">Отклонить</button></div><span id="rs' + i + '"></span></div></div>';
+  }).join('') + '</div>' : '<div class="empty">Новых рекомендаций редакции на этот месяц нет</div>';
+  var free = m.rows.filter(function (r) { return r['Сущность'] !== 'служебное уведомление' && !exByKey(m, r['ключ']); });
+  h += '<div class="sec" style="margin-top:18px"><h4>+ Своё промо — тайтл без рекомендации редакции</h4><div class="exform" style="padding:14px 18px">' +
+    '<label class="wide">Тайтл из плана месяца <select id="ow_k"><option value="">— нет в плане, ввести название ниже —</option>' +
+    free.map(function (r) { return '<option value="' + esc(r['ключ']) + '">' + esc(r['Название'] + (r['Источник'] ? ' · ' + r['Источник'] : '')) + '</option>'; }).join('') + '</select></label>' +
+    '<label>или название <input id="ow_t" placeholder="если нет в плане"></label><label>Источник <input id="ow_s" placeholder="кинотеатр / канал"></label>' +
+    '<label class="wide">Комментарий <input id="ow_n" placeholder="что планируем и зачем"></label>' +
+    '<div class="row"><button class="btn" onclick="exOwn()">Взять в работу</button><span id="ows"></span></div></div></div>';
+  if (rej.length) h += '<h5 class="grp">Отклонённые</h5><div class="lst"><table><tr><th>Тайтл</th><th>Источник</th><th>Причина</th><th></th></tr>' + rej.map(function (r, i) {
+    return '<tr><td class="n">' + esc(r['Название']) + '</td><td>' + esc(r['Источник']) + '</td><td>' + esc(r['Причина отказа']) + '</td>' +
+      '<td><button class="btn ghost" onclick="exSave(\'accept\',{id:\'' + q(r.id) + '\'},\'jj' + i + '\')">Вернуть в работу</button> <span id="jj' + i + '"></span></td></tr>'; }).join('') + '</table></div>';
+  $('main').innerHTML = h;
+}
+function exOwn() {
+  var m = D.months[MI], k = $('ow_k').value, pr = k ? exPlanRow(m, k) : null;
+  exSave('own', { mon: exMon(m), key: k, title: pr ? pr['Название'] : $('ow_t').value, src: pr ? pr['Источник'] : $('ow_s').value, note: $('ow_n').value }, 'ows');
+}
+
+/* В работе: принятые тайтлы, активности, отметка «Проведено» с цифрами */
+function rWork() {
+  var m = D.months[MI]; if (!m) return exNoMonth();
+  var rs = exRecs(m).filter(function (r) { return r['Статус'] === 'принято'; }), all = [];
+  rs.forEach(function (r) { all = all.concat(exActs(r.id)); });
+  var S = exSum(all), h = '<div class="bar">' + monthBar() + '</div><div id="exmsg"></div><div class="stats">' + exStat(rs.length, 'тайтлов в работе') + exStat(S.n, 'активностей') +
+    exStat(S.done, 'проведено') + exStat(S.inst !== null ? exFmt(S.inst) : '—', 'установок') + '</div>';
+  if (!rs.length) { $('main').innerHTML = h + '<div class="empty">В этом месяце в работе ничего нет — примите рекомендацию или добавьте своё промо</div>'; return; }
+  h += rs.map(function (r, i) {
+    var a = exActs(r.id), pr = exPlanRow(m, r['ключ']);
+    var t = a.length ? '<div class="lst exact"><table><tr><th>Инвентарь</th><th>Площадка</th><th>Даты</th><th>Кто запускает</th><th>Проведено</th><th>Цифры</th><th></th></tr>' + a.map(function (x) {
+      return '<tr><td class="n">' + esc(x['Тип инвентаря']) + '</td><td>' + esc(x['Площадка']) + '</td><td>' + esc([exD(x['Начало']), exD(x['Конец'])].filter(String).join('–')) + '</td><td>' + esc(x['Кто запускает']) + '</td>' +
+        '<td>' + (x['Проведено'] ? '✓ ' + esc(exD(x['Проведено'])) : '<span class="meta">—</span>') + '</td><td>' + esc(exNums(exSum([x]))) + '</td>' +
+        '<td><button class="btn ghost" onclick="EXF={rec:\'' + q(r.id) + '\',id:\'' + q(x.id) + '\'};render()">Изменить</button></td></tr>'; }).join('') + '</table></div>' : '<div class="meta">Активностей пока нет</div>';
+    var open = EXF && EXF.rec === r.id;
+    return '<div class="sec" style="margin-bottom:16px"><h4>' + esc(r['Название']) + ' <span class="meta" style="font-weight:400">· ' + esc([r['Источник'], r['Откуда'] === 'маркетинг' ? 'своё промо' : 'от редакции', pr['Дата релиза'] && 'релиз ' + pr['Дата релиза']].filter(Boolean).join(' · ')) + '</span></h4>' +
+      '<div style="padding:12px 18px;display:flex;flex-direction:column;gap:10px"><div><span class="pill st-запланировано">' + esc(exStatus(r)) + '</span></div>' +
+      (r['Комментарий редакции'] ? '<div class="reply"><b>Редакция:</b> ' + esc(r['Комментарий редакции']) + '</div>' : '') + t +
+      (open ? exForm(r, EXF.id ? a.filter(function (x) { return x.id === EXF.id; })[0] : null) : '<div class="row"><button class="btn" onclick="EXF={rec:\'' + q(r.id) + '\',id:null};render()">+ Активность</button></div>') +
+      '<div class="cml">Комментарий маркетинга (видит редакция)</div><div class="row"><input id="mn' + i + '" class="search" style="flex:1" value="' + esc(r['Комментарий маркетинга']) + '">' +
+      '<button class="btn ghost" onclick="exSave(\'note\',{id:\'' + q(r.id) + '\',text:$(\'mn' + i + '\').value},\'mns' + i + '\')">Сохранить</button><span id="mns' + i + '"></span></div></div></div>';
+  }).join('');
+  $('main').innerHTML = h;
+}
+function exForm(r, x) {
+  x = x || {}; var v = function (k) { return esc(x[k] == null ? '' : x[k]); };
+  var sel = function (id, list, cur) { return '<select id="' + id + '"><option value=""></option>' + list.map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
+  return '<div class="exform exbox"><datalist id="exinv">' + EXINV.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' +
+    '<label>Тип инвентаря * <input id="f_inv" list="exinv" value="' + v('Тип инвентаря') + '" placeholder="соцсети, рассылка, наружка…"></label>' +
+    '<label>Площадка <input id="f_place" value="' + v('Площадка') + '" placeholder="где: Instagram, Telegram-канал…"></label>' +
+    '<label>Начало <input id="f_d0" type="date" value="' + v('Начало') + '"></label><label>Конец <input id="f_d1" type="date" value="' + v('Конец') + '"></label>' +
+    '<label>Кто запускает ' + sel('f_run', EXRUN, x['Кто запускает']) + '</label><label>Цель ' + sel('f_goal', EXGOAL, x['Целевой показатель']) + '</label>' +
+    '<label class="wide">Ссылка / UTM <input id="f_url" value="' + v('Ссылка / UTM') + '"></label>' +
+    '<label class="wide chk"><span><input id="f_done" type="checkbox"' + (x['Проведено'] ? ' checked' : '') + '> Промо проведено</span></label>' +
+    EXN.map(function (n) { return '<label>' + n[1] + ' <input id="f_' + n[0] + '" inputmode="decimal" value="' + v(n[1]) + '" placeholder="необязательно"></label>'; }).join('') +
+    '<div class="meta wide">Цифры необязательны. CTR посчитаем сами из показов и кликов, если оставить его пустым.</div>' +
+    '<label class="wide">Комментарий <input id="f_note" value="' + v('Комментарий') + '"></label>' +
+    '<div class="row"><button class="btn" onclick="exActSave(\'' + q(r.id) + '\',\'' + q(x.id || '') + '\')">Сохранить</button><button class="btn ghost" onclick="EXF=null;render()">Отмена</button>' +
+    (x.id ? '<button class="btn ghost" style="margin-left:auto;color:#c62828" onclick="if(confirm(\'Удалить активность?\'))exSave(\'actDel\',{id:\'' + q(x.id) + '\'},\'fs\')">Удалить</button>' : '') + '<span id="fs"></span></div></div>';
+}
+function exActSave(rec, id) {
+  var o = { rec: rec, id: id, inv: $('f_inv').value, place: $('f_place').value, d0: $('f_d0').value, d1: $('f_d1').value, runby: $('f_run').value, goal: $('f_goal').value,
+    url: $('f_url').value, note: $('f_note').value, done: $('f_done').checked };
+  EXN.forEach(function (n) { o[n[0]] = $('f_' + n[0]).value; });
+  exSave('act', o, 'fs');
+}
+
+/* Итоги месяца по тайтлам */
+function rSum() {
+  var m = D.months[MI]; if (!m) return exNoMonth();
+  var rs = exRecs(m).filter(function (r) { return r['Статус'] === 'принято'; }), all = [];
+  var c = function (n) { return '<td class="k">' + (n == null ? '<span class="meta">—</span>' : esc(exFmt(n))) + '</td>'; };
+  var row = function (name, a, inv) { var s = exSum(a); return '<td>' + inv + '</td><td class="k">' + s.n + '</td><td class="k">' + s.done + '</td>' + c(s.impr) + c(s.clk) + c(s.ctr) + c(s.inst) + c(s.buy); };
+  var body = rs.map(function (r) {
+    var a = exActs(r.id); all = all.concat(a);
+    var inv = a.map(function (x) { return [x['Тип инвентаря'], x['Площадка']].filter(String).join(': '); }).filter(String).join('; ');
+    return '<tr><td class="n">' + esc(r['Название']) + '</td>' + row(r['Название'], a, esc(inv) || '<span class="meta">—</span>') + '</tr>';
+  }).join('');
+  var S = exSum(all), h = '<div class="bar">' + monthBar() + '</div><div class="stats">' + exStat(rs.length, 'тайтлов') + exStat(S.done + ' / ' + S.n, 'проведено / активностей') +
+    exStat(S.impr !== null ? exFmt(S.impr) : '—', 'показов') + exStat(S.ctr !== null ? exFmt(S.ctr) + '%' : '—', 'CTR') + exStat(S.inst !== null ? exFmt(S.inst) : '—', 'установок') +
+    exStat(S.buy !== null ? exFmt(S.buy) : '—', 'покупок') + '</div>';
+  if (!rs.length) { $('main').innerHTML = h + '<div class="empty">В этом месяце итогов нет</div>'; return; }
+  h += '<div class="lst"><table><tr><th>Тайтл</th><th>Инвентарь и площадки</th><th class="k">Актив.</th><th class="k">Проведено</th><th class="k">Показы</th><th class="k">Клики</th><th class="k">CTR, %</th><th class="k">Установки</th><th class="k">Покупки</th></tr>' +
+    body + '<tr class="tot"><td class="n">Итого</td>' + row('', all, '') + '</tr></table></div><div class="meta" style="margin-top:8px">CTR в итогах — из сумм показов и кликов. Пустые цифры не считаются нулём.</div>';
+  $('main').innerHTML = h;
+}
+
 /* ── Справка ── */
 function rHelp() {
+  if (D.mkt) return rHelpMkt(); // 10a
   $('main').innerHTML = '<div class="sec"><h4>Как пользоваться</h4><div style="padding:14px 18px;line-height:1.6">' +
     '<p><b>План</b> — что мы продвигаем в месяце: баннеры (карусель, главная премьера, стрип; «м.N» — место), popup (даты показа), push (дата и время). Статус «запланировано» — ещё не началось, «размещено» — хотя бы один формат уже идёт или прошёл. CTR и open rate появляются после размещения.</p>' +
     (D.ro ? '' : '<p><b>Комментарий</b> — под каждым тайтлом. Мы видим его в своём плане и ответим правкой или письмом.</p>') +
@@ -485,6 +629,14 @@ function rHelp() {
     (D.push && D.pushRo ? '<p><b>Push</b> — тексты push, которые отправляем мы: запланированные и отправленные с начала месяца. Есть вопрос или правка к тексту — оставьте комментарий под карточкой.</p>' : '') + (D.push && !D.pushRo ? '<p><b>Push к отправке</b> — готовые тексты и диплинки; кампанию в AppMetrica называйте как в карточке, после отправки отметьте «Отправлено».</p>' : '') +
     (D.props ? '<p><b>Предложить тайтл</b> — форма и список ваших предложений со статусами.</p>' : '') +
     '<p class="meta">Показано только запланированное. Данные обновляются несколько раз в день (время — справа вверху).</p></div></div>';
+}
+function rHelpMkt() { // 10a
+  $('main').innerHTML = '<div class="sec"><h4>Как пользоваться — внешнее промо</h4><div style="padding:14px 18px;line-height:1.6">' +
+    '<p><b>План месяца</b> — что площадка продвигает внутри приложения (баннеры, popup, push) и статус внешнего промо по тайтлу. Только просмотр.</p>' +
+    '<p><b>Рекомендации</b> — тайтлы, которые редакция предлагает для промо вне приложения. Примите или отклоните с причиной. «Своё промо» — тайтл, который вы берёте сами.</p>' +
+    '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно.</p>' +
+    '<p><b>Итоги</b> — сводка месяца по тайтлам.</p>' +
+    '<p class="meta">Записи подписываются именем из поля вверху. Редакция видит статус в своём плане в течение 10 минут после сохранения. Оператору эти данные не показываются.</p></div></div>';
 }
 </script>
 </body>
