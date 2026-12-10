@@ -184,13 +184,13 @@ function load() {
 }
 function nav() {
   var t = [['plan', 'План'], ['cal', 'Календарь'], ['day', 'Витрина сегодня']];
-  if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги']]; // 10a: веб маркетолога
+  if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги'], ['inv', 'Инвентарь']]; // 10a: веб маркетолога; 10e: + справочник инвентаря
   if (D.push && !D.mkt) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
   t.push(['help', 'Как пользоваться']);
   $('nav').innerHTML = t.map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('');
 }
-function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum })[TAB](); } // 10a: + вкладки маркетолога
+function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv })[TAB](); } // 10a: + вкладки маркетолога
 function monthBar() {
   return D.months.map(function (m, i) { return '<button class="chip' + (i === MI ? ' on' : '') + '" onclick="MI=' + i + ';render()">' + esc(m.name) + '</button>'; }).join('');
 }
@@ -518,7 +518,7 @@ function exStatus(r) {
 function exStat(n, t) { return '<div class="stat"><b>' + n + '</b><span>' + t + '</span></div>'; }
 function exSave(op, o, sid) {
   var s = $(sid), w = who(s); if (!w) return; s.className = ''; s.textContent = 'сохраняем…';
-  gsr().withSuccessHandler(function (x) { D.ext = x; EXF = null; render(); var t = $('exmsg'); if (t) { t.className = 'ok bar'; t.textContent = '✓ сохранено — в плане площадки обновится в течение 10 минут'; } })
+  gsr().withSuccessHandler(function (x) { D.ext = x; EXF = null; EXI = null; render(); var t = $('exmsg'); if (t) { t.className = 'ok bar'; t.textContent = '✓ сохранено — в плане площадки обновится в течение 10 минут'; } })
     .withFailureHandler(function (e) { s.className = 'err'; s.textContent = e.message; }).pw_extSave(P, op, o, w);
 }
 function exNoMonth() { $('main').innerHTML = '<div class="empty">План пока пуст</div>'; }
@@ -582,13 +582,17 @@ function rWork() {
 function exForm(r, x) {
   x = x || {}; var v = function (k) { return esc(x[k] == null ? '' : x[k]); };
   var sel = function (id, list, cur) { return '<select id="' + id + '"><option value=""></option>' + list.map(function (o) { return '<option' + (o === cur ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>'; };
-  return '<div class="exform exbox"><datalist id="exinv">' + EXINV.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' +
-    '<label>Тип инвентаря * <input id="f_inv" list="exinv" value="' + v('Тип инвентаря') + '" placeholder="соцсети, рассылка, наружка…"></label>' +
+  var chs = exInv('канал').filter(function (c) { return !/^нет$/i.test(String(c['Статус'] || '')); }).map(function (c) { return c['Канал']; });
+  var lst = chs.concat(EXINV.filter(function (o) { return chs.indexOf(o) < 0; })); // 10e: сначала каналы из справочника площадки
+  return '<div class="exform exbox"><datalist id="exinv">' + lst.map(function (o) { return '<option value="' + esc(o) + '">'; }).join('') + '</datalist>' +
+    '<datalist id="extrk">' + exInv('трекер').concat(exInv('канал')).filter(function (t) { return t['Трекер AppMetrica'] || t['Короткая ссылка']; }).map(function (t) {
+      return '<option value="' + esc(t['Короткая ссылка'] || t['Трекер AppMetrica']) + '">' + esc(t['Канал']) + '</option>'; }).join('') + '</datalist>' +
+    '<label>Тип инвентаря * <input id="f_inv" list="exinv" value="' + v('Тип инвентаря') + '" placeholder="канал из справочника или свой" onchange="exInvPick()"></label>' +
     '<label>Площадка <input id="f_place" value="' + v('Площадка') + '" placeholder="где: Instagram, Telegram-канал…"></label>' +
     '<label>Начало <input id="f_d0" type="date" value="' + v('Начало') + '"></label><label>Конец <input id="f_d1" type="date" value="' + v('Конец') + '"></label>' +
     '<label>Кто запускает ' + sel('f_run', EXRUN, x['Кто запускает']) + '</label><label>Цель ' + sel('f_goal', EXGOAL, x['Целевой показатель']) + '</label>' +
     '<label class="wide">Ссылка / UTM <input id="f_url" value="' + v('Ссылка / UTM') + '"></label>' +
-    '<label class="wide">Трекер AppMetrica <input id="f_track" value="' + v('Трекер AppMetrica') + '" placeholder="ссылка трекера или его название, если запускаем мы"></label>' +
+    '<label class="wide">Трекер AppMetrica <input id="f_track" list="extrk" value="' + v('Трекер AppMetrica') + '" placeholder="ссылка трекера — из справочника «Инвентарь» или своя"></label>' +
     '<label>План, новых пользователей <input id="f_plan" inputmode="decimal" value="' + v('План, новых пользователей') + '" placeholder="сколько ждём"></label>' +
     '<label class="wide chk"><span><input id="f_done" type="checkbox"' + (x['Проведено'] ? ' checked' : '') + '> Промо проведено</span></label>' +
     EXN.map(function (n) { return '<label>' + n[1] + ' <input id="f_' + n[0] + '" inputmode="decimal" value="' + v(n[1]) + '" placeholder="необязательно"></label>'; }).join('') +
@@ -605,6 +609,46 @@ function exActSave(rec, id) {
     track: $('f_track').value, plan: $('f_plan').value, fact: $('f_fact').value, m0: $('f_m0').value, m1: $('f_m1').value }; // 10d
   EXN.forEach(function (n) { o[n[0]] = $('f_' + n[0]).value; });
   exSave('act', o, 'fs');
+}
+
+/* 10e. Справочник внешнего инвентаря площадки: каналы и трекеры AppMetrica */
+var EXI = null;
+function exInv(kind) { return (D.ext && D.ext.inv || []).filter(function (r) { return !kind || r['Вид'] === kind; }); }
+function exInvPick() { // канал выбран — подставить его трекер, если поле пустое
+  var c = exInv('канал').filter(function (r) { return r['Канал'] === $('f_inv').value; })[0];
+  if (c && !$('f_track').value) $('f_track').value = c['Короткая ссылка'] || c['Трекер AppMetrica'] || '';
+}
+function rInv() {
+  var ch = exInv('канал'), tr = exInv('трекер'), lk = function (u) { return u ? (/^https?:/.test(u) ? '<a href="' + esc(u) + '" target="_blank">' + esc(u.length > 40 ? u.slice(0, 40) + '…' : u) + '</a>' : esc(u)) : ''; };
+  var ed = function (r) { return '<button class="btn ghost" onclick="EXI={id:\'' + q(r.id) + '\',kind:\'' + q(r['Вид']) + '\'};rInv()">Изменить</button>'; };
+  var h = '<div id="exmsg"></div><div class="stats">' + exStat(ch.length, 'каналов') + exStat(ch.filter(function (c) { return /работает/i.test(c['Статус']); }).length, 'работают') + exStat(tr.length, 'трекеров') + '</div>';
+  h += '<div class="sec"><h4>Каналы <button class="btn" style="float:right" onclick="EXI={kind:\'канал\'};rInv()">+ Канал</button></h4>' + (EXI && EXI.kind === 'канал' ? exInvForm() : '') +
+    (ch.length ? '<div class="lst"><table><tr><th>Канал</th><th>Чей</th><th>Статус</th><th>Цель</th><th>Бенчмарк</th><th>Трекер</th><th>Комментарий</th><th></th></tr>' + ch.map(function (r) {
+      return '<tr><td class="n">' + esc(r['Канал']) + '</td><td>' + esc(r['Чей']) + '</td><td>' + esc(r['Статус']) + '</td><td>' + esc(r['Цель']) + '</td><td>' + esc(r['Бенчмарк конверсии']) + '</td><td>' + lk(r['Короткая ссылка'] || r['Трекер AppMetrica']) + '</td><td>' + esc(r['Комментарий']) + '</td><td>' + ed(r) + '</td></tr>'; }).join('') + '</table></div>'
+      : '<div class="empty">Каналов пока нет — добавьте первый</div>') + '</div>';
+  h += '<div class="sec" style="margin-top:16px"><h4>Трекеры AppMetrica <button class="btn" style="float:right" onclick="EXI={kind:\'трекер\'};rInv()">+ Трекер</button></h4>' + (EXI && EXI.kind === 'трекер' ? exInvForm() : '') +
+    (tr.length ? '<div class="lst"><table><tr><th>Трекер</th><th>Короткая ссылка</th><th>Ссылка AppMetrica</th><th>Комментарий</th><th></th></tr>' + tr.map(function (r) {
+      return '<tr><td class="n">' + esc(r['Канал']) + '</td><td>' + lk(r['Короткая ссылка']) + '</td><td>' + lk(r['Трекер AppMetrica']) + '</td><td>' + esc(r['Комментарий']) + '</td><td>' + ed(r) + '</td></tr>'; }).join('') + '</table></div>'
+      : '<div class="empty">Трекеров пока нет. Трекер создаётся в AppMetrica (Трекинг → Создать трекер), сюда — его ссылка</div>') + '</div>';
+  $('main').innerHTML = h;
+}
+function exInvForm() {
+  var x = EXI.id ? exInv().filter(function (r) { return r.id === EXI.id; })[0] || {} : {}, v = function (k) { return esc(x[k] == null ? '' : x[k]); }, tr = EXI.kind === 'трекер';
+  return '<div class="exform exbox" style="margin:12px 18px">' +
+    '<label class="wide">' + (tr ? 'Название трекера *' : 'Канал *') + ' <input id="i_name" value="' + v('Канал') + '" placeholder="' + (tr ? 'SMS Tails, Push на soft bundle…' : 'SMS: Bulk, App: Stories, SMM…') + '"></label>' +
+    (tr ? '' : '<label>Чей <input id="i_owner" list="exown" value="' + v('Чей') + '"><datalist id="exown"><option value="CVM оператора"><option value="BigData оператора"><option value="маркетинг Лайфстрим"></datalist></label>' +
+      '<label>Статус <select id="i_status">' + ['работает', 'в процессе', 'нет'].map(function (o) { return '<option' + (o === x['Статус'] ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></label>' +
+      '<label>Цель <input id="i_goal" value="' + v('Цель') + '" placeholder="установка, триал, покупка"></label><label>Бенчмарк конверсии <input id="i_bench" value="' + v('Бенчмарк конверсии') + '" placeholder="например, 1,5% в триал"></label>') +
+    '<label class="wide">Трекер AppMetrica (ссылка) <input id="i_track" value="' + v('Трекер AppMetrica') + '"></label><label>Короткая ссылка <input id="i_short" value="' + v('Короткая ссылка') + '"></label>' +
+    (tr ? '' : '<label class="wide">Ссылки (Теле2 / Алтел и др.) <input id="i_links" value="' + v('Ссылки') + '"></label>') +
+    '<label class="wide">Комментарий <input id="i_note" value="' + v('Комментарий') + '"></label>' +
+    '<div class="row"><button class="btn" onclick="exInvSave()">Сохранить</button><button class="btn ghost" onclick="EXI=null;rInv()">Отмена</button>' +
+    (x.id ? '<button class="btn ghost" style="margin-left:auto;color:#c62828" onclick="if(confirm(\'Удалить из справочника?\'))exSave(\'invDel\',{id:\'' + q(x.id) + '\'},\'is\')">Удалить</button>' : '') + '<span id="is"></span></div></div>';
+}
+function exInvSave() {
+  var g = function (id) { var e = $(id); return e ? e.value : ''; };
+  exSave('inv', { id: EXI.id || '', kind: EXI.kind, name: g('i_name'), owner: g('i_owner'), status: g('i_status'), goal: g('i_goal'), bench: g('i_bench'),
+    track: g('i_track'), short: g('i_short'), links: g('i_links'), note: g('i_note') }, 'is');
 }
 
 /* Итоги месяца по тайтлам */
@@ -643,6 +687,7 @@ function rHelpMkt() { // 10a
     '<p><b>План месяца</b> — что площадка продвигает внутри приложения (баннеры, popup, push) и статус внешнего промо по тайтлу. Только просмотр.</p>' +
     '<p><b>Рекомендации</b> — тайтлы, которые редакция предлагает для промо вне приложения. Примите или отклоните с причиной. «Своё промо» — тайтл, который вы берёте сами.</p>' +
     '<p><b>В работе</b> — принятые тайтлы. Добавьте активность: тип инвентаря, площадка, даты. После запуска отметьте «Промо проведено» и, если есть, впишите показы, клики, CTR, установки, покупки — всё необязательно. Главный итог — «Факт, новых пользователей» (по цели активности: установки, подписки или триалы) и период замера; «План, новых» — сколько ждали. Если запускаем мы — укажите трекер AppMetrica.</p>' +
+    '<p><b>Инвентарь</b> — справочник площадки: каналы (чей, статус, цель, бенчмарк конверсии) и трекеры AppMetrica. Канал из справочника выбирается в форме активности, его трекер подставляется сам. Нового канала нет — добавьте его здесь. Трекер создаётся в AppMetrica (Трекинг → Создать трекер), сюда вписывается его ссылка.</p>' +
     '<p><b>Итоги</b> — сводка месяца по тайтлам.</p>' +
     '<p><b>Месяцы</b> — прошлый (целиком, можно дописать итоги), текущий, следующий и все месяцы, где уже есть ваши записи.</p>' +
     '<p class="meta">Записи подписываются именем из поля вверху. Редакция видит статус в своём плане в течение 10 минут после сохранения. Оператору эти данные не показываются.</p></div></div>';
