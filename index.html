@@ -61,6 +61,14 @@ h5.grp{margin:22px 0 10px;font-size:14px;color:var(--muted)}
 .lst td{padding:9px 12px;border-top:1px solid #eef1f5;vertical-align:top;white-space:pre-line}
 .lst td.n{font-weight:600;min-width:180px}.lst td.k{font-weight:700;text-align:right;white-space:nowrap}.lst th.k{text-align:right}
 .lst td.k.no{color:#c3c9d2;font-weight:400}
+.lstw{position:relative;width:max-content;min-width:100%;max-width:calc(100vw - 32px);left:50%;transform:translateX(-50%)} /* 21c: список плана — шире 1280, по ширине таблицы */
+.lstw .lst td.fm{white-space:pre}.lstw .lst .nn{width:220px;white-space:normal}
+.lstw .lst th.n,.lstw .lst td.n{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--line)}.lstw .lst td.n{background:#fff}
+.lstw .lst tr:hover td{background:var(--today)}
+.lstmore{display:none;position:absolute;top:1px;right:1px;bottom:1px;width:56px;pointer-events:none;border-radius:0 13px 13px 0;background:linear-gradient(to right,rgba(255,255,255,0),rgba(28,36,48,.12))}
+.lstw.more .lstmore{display:block}
+.lstmore span{position:absolute;top:6px;right:6px;pointer-events:auto;cursor:pointer;background:var(--navy);color:#fff;font-size:11px;font-weight:600;padding:3px 9px;border-radius:10px;white-space:nowrap}
+@media(max-width:600px){.lstw .lst th.n,.lstw .lst td.n{position:static;box-shadow:none}}
 .sp2{flex:1}
 .empty{background:#fff;border:1px dashed var(--line);border-radius:14px;padding:30px;text-align:center;color:var(--muted)}
 /* календарь */
@@ -197,6 +205,16 @@ function monthBar() {
 }
 
 /* ── План ── */
+/* 21c: список шире экрана — тень и кнопка «→ ещё N колонок» справа; клик — прокрутка вправо */
+function lstMore() {
+  var w = document.querySelector('.lstw'); if (!w) return; var el = w.querySelector('.lst'), sp = w.querySelector('.lstmore span');
+  var f = function () {
+    var right = el.scrollLeft + el.clientWidth, n = [].filter.call(el.querySelectorAll('th'), function (th) { return th.offsetLeft + th.offsetWidth / 2 > right; }).length;
+    w.classList.toggle('more', n > 0); sp.textContent = '→ ещё ' + n + ' кол.';
+  };
+  sp.onclick = function () { el.scrollBy({ left: el.clientWidth * 0.7, behavior: 'smooth' }); };
+  el.onscroll = f; window.onresize = f; f();
+}
 function rPlan() {
   var m = D.months[MI]; if (!m) { $('main').innerHTML = '<div class="empty">План пока пуст</div>'; return; }
   if (m.noPlan) { $('main').innerHTML = '<div class="bar">' + monthBar() + '</div><div class="empty">Плана этого месяца нет в файле площадки — записи внешнего промо смотрите во вкладках «В работе» и «Итоги»</div>'; return; } // 10a
@@ -223,14 +241,15 @@ function rPlan() {
     var K = D.inner ? [['Баннеры: уники показов', 'Баннеры: показы (уники)'], ['Баннеры: уники кликов', 'Баннеры: клики (уники)'], ['Баннеры: CTR', 'CTR баннеров'], ['Popup: показы', 'Popup: показы'], ['Popup: подключения', 'Popup: подключения'], ['Popup: CTR', 'CTR popup'], ['Push: доставлено', 'Push: доставлено'], ['Push: открыто', 'Push: открыто'], ['Push: open rate', 'Open rate push']] // 21b: своим — абсолюты
       : [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'Open rate push']];
     var c = function (v) { return '<td>' + (v ? esc(v) : '<span class="meta">—</span>') + '</td>'; };
-    h += '<div class="lst"><table><tr><th>Тайтл</th><th>Источник</th><th>Статус</th><th>Баннеры</th><th>Popup</th><th>Push</th>' +
+    var cf = function (v) { return '<td class="fm">' + (v ? esc(v) : '<span class="meta">—</span>') + '</td>'; }; // 21c: даты форматов не в столбик
+    h += '<div class="lstw"><div class="lst"><table><tr><th class="n">Тайтл</th><th>Источник</th><th>Статус</th><th>Баннеры</th><th>Popup</th><th>Push</th>' +
       K.map(function (x) { return '<th class="k">' + x[1] + '</th>'; }).join('') + (D.mkt ? '<th>Внешнее промо</th>' : '') + '</tr>' +
       rows.map(function (r) {
-        return '<tr><td class="n">' + esc(r['Название']) + '</td>' + c(r['Источник']) + '<td><span class="pill st-' + esc(r['Статус']) + '">' + esc(r['Статус']) + '</span></td>' +
-          c(r['Баннеры']) + c(r['Popup']) + c(r['Push']) +
+        return '<tr><td class="n"><div class="nn">' + esc(r['Название']) + '</div></td>' + c(r['Источник']) + '<td><span class="pill st-' + esc(r['Статус']) + '">' + esc(r['Статус']) + '</span></td>' +
+          cf(r['Баннеры']) + cf(r['Popup']) + cf(r['Push']) +
           K.map(function (x) { return r[x[0]] ? '<td class="k">' + esc(r[x[0]]) + '</td>' : '<td class="k no">—</td>'; }).join('') + (D.mkt ? c(exStatus(exByKey(m, r['ключ']))) : '') + '</tr>'; // 10a
-      }).join('') + '</table></div>';
-    $('main').innerHTML = h + svcH; return;
+      }).join('') + '</table></div><div class="lstmore"><span>→ ещё колонки</span></div></div>';
+    $('main').innerHTML = h + svcH; lstMore(); return;
   }
   h += '<div class="cards">' + rows.map(function (r, i) {
     var f = function (k, l) { return r[k] ? '<div class="k">' + l + '</div><div class="v">' + esc(r[k]) + '</div>' : ''; };
