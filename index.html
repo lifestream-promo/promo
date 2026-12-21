@@ -180,7 +180,7 @@ function who(s) {
 function load() {
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
-    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt) VIEW = 'list'; nav(); render(); }) // 10a: маркетолог — план только списком
+    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; nav(); render(); }) // 10a: маркетолог — план только списком
   .withFailureHandler(function (e) { $('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).pw_data(P);
 }
 function nav() {
@@ -220,7 +220,8 @@ function rPlan() {
     '<div class="lst"><table><tr><th>Уведомление</th><th>Показ</th></tr>' + svcRows.map(function (r) { return '<tr><td class="n">' + esc(r['Название']) + '</td><td>' + esc(r['Popup']) + '</td></tr>'; }).join('') + '</table></div>' : '';
   if (!rows.length) { $('main').innerHTML = h + '<div class="empty">Ничего не найдено</div>' + svcH; return; }
   if (VIEW === 'list') {
-    var K = [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'Open rate push']];
+    var K = D.inner ? [['Баннеры: уники показов', 'Баннеры: показы (уники)'], ['Баннеры: уники кликов', 'Баннеры: клики (уники)'], ['Баннеры: CTR', 'CTR баннеров'], ['Popup: показы', 'Popup: показы'], ['Popup: подключения', 'Popup: подключения'], ['Popup: CTR', 'CTR popup'], ['Push: доставлено', 'Push: доставлено'], ['Push: открыто', 'Push: открыто'], ['Push: open rate', 'Open rate push']] // 21b: своим — абсолюты
+      : [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'Open rate push']];
     var c = function (v) { return '<td>' + (v ? esc(v) : '<span class="meta">—</span>') + '</td>'; };
     h += '<div class="lst"><table><tr><th>Тайтл</th><th>Источник</th><th>Статус</th><th>Баннеры</th><th>Popup</th><th>Push</th>' +
       K.map(function (x) { return '<th class="k">' + x[1] + '</th>'; }).join('') + (D.mkt ? '<th>Внешнее промо</th>' : '') + '</tr>' +
@@ -233,7 +234,8 @@ function rPlan() {
   }
   h += '<div class="cards">' + rows.map(function (r, i) {
     var f = function (k, l) { return r[k] ? '<div class="k">' + l + '</div><div class="v">' + esc(r[k]) + '</div>' : ''; };
-    var kp = [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'open rate push']].filter(function (x) { return r[x[0]]; });
+    var kp = (D.inner ? [['Баннеры: уники показов', 'показов баннеров'], ['Баннеры: уники кликов', 'кликов'], ['Баннеры: CTR', 'CTR баннеров'], ['Popup: показы', 'показов popup'], ['Popup: подключения', 'подключений'], ['Popup: CTR', 'CTR popup'], ['Push: доставлено', 'push доставлено'], ['Push: открыто', 'открыто'], ['Push: open rate', 'open rate push']] // 21b
+      : [['Баннеры: CTR', 'CTR баннеров'], ['Popup: CTR', 'CTR popup'], ['Push: open rate', 'open rate push']]).filter(function (x) { return r[x[0]]; });
     return '<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><h3>' + esc(r['Название']) + '</h3>' +
       '<div class="meta">' + esc([r['Источник'], r['Сущность'], r['Год'], r['Дата релиза'] && 'релиз ' + r['Дата релиза'], INF(r)].filter(String).join(' · ')) + '</div></div>' +
       '<span class="pill st-' + esc(r['Статус']) + '">' + esc(r['Статус']) + '</span></div>' +
