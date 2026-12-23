@@ -121,6 +121,13 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .exdl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.exdl code{font-size:12px;background:var(--soft);padding:4px 8px;border-radius:6px;word-break:break-all} /* 10g */
 .exbox{background:var(--soft);border-radius:12px;padding:14px}.exact td{vertical-align:top}.lst tr.tot td{font-weight:600;background:var(--soft)} /* 10a: веб маркетолога */
 .who{font-size:12px;color:var(--topInk,#fff);display:flex;align-items:center;gap:6px;margin-right:10px}.who input{font:inherit;padding:4px 8px;border:1px solid #ccc;border-radius:6px;width:150px;color:#1c2430}
+/* KUST-185: график промо-монитора; приток / отток — фиксированные цвета, не из темы площадки */
+.mch{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px 8px;margin-bottom:16px;position:relative}.mch svg{display:block;width:100%;touch-action:pan-y}
+.mch text{font:11px var(--font);fill:var(--muted)}.mch text.b{font-weight:600;fill:var(--ink)}.mch .g{stroke:#e6eaf0;stroke-width:1}.mch .z{stroke:#9aa5b3;stroke-width:1}.mch .in{fill:#2a78d6}.mch .out{fill:#e34948}
+.mch .ln{fill:none;stroke:var(--navy);stroke-width:2;stroke-linejoin:round}.mch .pt{fill:var(--navy);stroke:#fff;stroke-width:2}.mch .pp{fill:var(--soft)}.mch text.pt1{fill:var(--ink);font-weight:500}.mch .cx{stroke:#9aa5b3;stroke-width:1;stroke-dasharray:3 3}
+.mtip{position:absolute;top:0;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:12px;line-height:1.5;pointer-events:none;white-space:nowrap;display:none;color:var(--ink)}
+.msh{display:grid;grid-template-columns:max-content minmax(60px,420px) max-content max-content;gap:5px 10px;align-items:center;font-size:12px;margin:4px 0 14px}.msh i{height:12px;background:#f3f5f8;border-radius:3px;overflow:hidden}.msh u{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0}.msh b{text-align:right}.msh em{font-style:normal;color:var(--muted);text-align:right}
+.mtip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 </style>
 
 </head>
@@ -196,10 +203,11 @@ function nav() {
   if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги'], ['inv', 'Инвентарь']]; // 10a: веб маркетолога; 10e: + справочник инвентаря
   if (D.push && !D.mkt) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
+  if (D.inner) t.push(['mon', 'Промо-монитор']); // KUST-185: только внутренняя ссылка
   t.push(['help', 'Как пользоваться']);
   $('nav').innerHTML = t.map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('');
 }
-function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv })[TAB](); } // 10a: + вкладки маркетолога
+function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv, mon: rMon })[TAB](); } // 10a: + вкладки маркетолога
 function monthBar() {
   return D.months.map(function (m, i) { return '<button class="chip' + (i === MI ? ' on' : '') + '" onclick="MI=' + i + ';render()">' + esc(m.name) + '</button>'; }).join('');
 }
@@ -711,6 +719,138 @@ function rSum() {
   h += '<div class="lst"><table><tr><th>Тайтл</th><th>Инвентарь и площадки</th><th class="k">Актив.</th><th class="k">Проведено</th><th class="k">Показы</th><th class="k">Клики</th><th class="k">CTR, %</th><th class="k">Установки</th><th class="k">Покупки</th><th class="k">План новых</th><th class="k">Факт новых</th></tr>' +
     body + '<tr class="tot"><td class="n">Итого</td>' + row('', all, '') + '</tr></table></div><div class="meta" style="margin-top:8px">CTR в итогах — из сумм показов и кликов. Пустые цифры не считаются нулём.</div>';
   $('main').innerHTML = h;
+}
+
+/* ── Промо-монитор (KUST-185, только внутренняя ссылка): плашки за период + таблица по дням ── */
+var MCI = 0, MOF = 'all', MPER = 'from'; // подписка (№ в листе «Промо-монитор: подписки»), оффер («Все» = сумма) и период: 'from' — с начала кампании, иначе число последних дней
+/** Дни кампании по офферу: [[дата, всего, приток, отток]]; 'all' — сумма офферов по дням. */
+function monDays(c, of) {
+  var by = {};
+  c.offers.forEach(function (o) { if (of !== 'all' && o.id !== of) return;
+    o.days.forEach(function (d) { var x = by[d[0]] || (by[d[0]] = [d[0], 0, 0, 0]); x[1] += d[1]; x[2] += d[2]; x[3] += d[3]; }); });
+  return Object.keys(by).sort().map(function (k) { return by[k]; });
+}
+function rMon() {
+  if (D.monErr) { $('main').innerHTML = '<div class="empty">Промо-монитор не прочитался: ' + esc(D.monErr) + '</div>'; return; }
+  var C = D.mon || [], c = C[MCI] || C[0];
+  if (!c) { $('main').innerHTML = '<div class="empty">Для этой площадки подписки не настроены — лист «Промо-монитор: подписки» в пульте</div>'; return; }
+  if (!c.from && MPER === 'from') MPER = '30';
+  if (MOF !== 'all' && !c.offers.some(function (o) { return o.id === MOF; })) MOF = 'all';
+  var dm = function (d) { return d.split('-').reverse().join('.'); }, sg = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + exFmt(Math.abs(n)); };
+  var chip = function (v, k, t) { return '<button class="chip' + (window[v] === k ? ' on' : '') + '" onclick="' + v + '=\'' + esc(k) + '\';render()">' + esc(t) + '</button>'; };
+  var all = monDays(c, MOF), ds = MPER === 'from' ? all.filter(function (d) { return d[0] >= c.from; }) : all.slice(-MPER);
+  var h = '<div class="bar">' + (C.length > 1 ? C.map(function (x, i) { return '<button class="chip' + (x === c ? ' on' : '') + '" onclick="MCI=' + i + ';render()">' + esc(x.name) + '</button>'; }).join('') : '<b>' + esc(c.name) + '</b>') + '<span class="sp2"></span>' + (c.offers.length > 1 ? chip('MOF', 'all', 'Все') + c.offers.map(function (o) { return chip('MOF', o.id, o.name); }).join('') : '') +
+    '<span class="sp2"></span>' + (c.from ? chip('MPER', 'from', 'с ' + dm(c.from).slice(0, 5)) : '') + ['7', '14', '30'].map(function (n) { return chip('MPER', n, n + ' дней'); }).join('') + '</div>';
+  if (!ds.length) { $('main').innerHTML = h + '<div class="empty">За этот период данных нет</div>'; return; }
+  var last = ds[ds.length - 1], inn = 0, out = 0; ds.forEach(function (d) { inn += d[2]; out += d[3]; });
+  var tr = function (n, tot, i, o) { return '<td class="n">' + n + '</td><td class="k">' + tot + '</td><td class="k">' + sg(i) + '</td><td class="k">' + sg(-o) + '</td><td class="k">' + sg(i - o) + '</td>'; };
+  $('main').innerHTML = h + '<div class="stats">' + exStat(exFmt(last[1]), 'подписок на ' + dm(last[0])) + exStat(sg(inn), 'приток за период') + exStat(sg(-out), 'отток за период') + exStat(sg(inn - out), 'чистый прирост') + '</div>' + '<div class="mch" id="mch"></div><div id="msrc"></div>' +
+    '<div class="lst"><table><tr><th>Дата</th><th class="k">Всего</th><th class="k">Приток</th><th class="k">Отток</th><th class="k">Чистый</th></tr>' +
+    '<tr class="tot">' + tr('Итого, ' + ds.length + ' дн.', '', inn, out) + '</tr>' +
+    ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('') + '</table></div>' +
+    '<div class="meta" style="margin-top:8px">Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.</div>';
+  monChart(ds, dm, sg, monPops(c, ds[0][0], last[0]));
+  if (c.chan) monSrc(c, ds, dm);
+}
+/** Popup кампании из плана, попавшие в период: [{ t: тайтл, a, b: 'ГГГГ-ММ-ДД' }] по старту. Один popup стоит в плане двух месяцев — берём раз. */
+function monPops(c, from, to) {
+  var out = [], own = {}, iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
+  if (!c.src) return out;
+  var keys = c.src.split(',').map(function (x) { return x.trim(); }).filter(String); // варианты написания через запятую: «START, Старт»
+  D.months.forEach(function (m) { m.rows.forEach(function (r) {
+    var sr = String(r['Источник'] || '').toUpperCase(); if (!keys.some(function (k) { return sr.indexOf(k) >= 0; })) return;
+    segs(r['Popup'], m).forEach(function (s) {
+      if (s.a.getMonth() - m.m > 6) { s.a.setFullYear(s.a.getFullYear() - 1); s.b.setFullYear(s.b.getFullYear() - 1); } // декабрьский старт в плане января
+      var p = { t: r['Название'], a: iso(s.a), b: iso(s.b) }, k = nk(p.t) + '|' + p.a;
+      if (own[k] || p.b < from || p.a > to) return; own[k] = 1; out.push(p);
+    });
+  }); });
+  return out.sort(function (x, y) { return x.a < y.a ? -1 : x.a > y.a ? 1 : 0; });
+}
+/** Круглые деления шкалы, накрывающие lo…hi. */
+function monTicks(lo, hi, k) {
+  var v = Math.max(1, (hi - lo) / k), p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), q = v / p, s = (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * p, t = [];
+  for (var x = Math.floor(lo / s) * s; x < hi + s; x += s) t.push(x); return t;
+}
+/** Приток по источникам: столбцы с накоплением до полного притока дня; что не объяснили источники — «источник неизвестен». Только для подписки целиком. */
+var MSC = ['#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#257de0', '#ec4647'], MSU = '#b4bcc8', MSN = '#e9edf2'; // источники по порядку колонок; неизвестен; не загружено
+function monSrc(c, ds, dm) {
+  var box = $('msrc'), names = c.chan.names, key = function (col, t) { return '<span style="white-space:nowrap"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:' + col + '"></i>' + t + '</span>'; };
+  if (MOF !== 'all') { box.innerHTML = '<div class="meta" style="margin:-6px 0 14px">Источники притока считаются по подписке целиком — переключите на «Все».</div>'; return; }
+  var rows = ds.map(function (d) { var v = c.chan.days[d[0]]; return { d: d[0], inn: d[2], v: v, un: v ? Math.max(0, d[2] - v.reduce(function (a, b) { return a + b; }, 0)) : 0 }; }), got = rows.filter(function (r) { return r.v; });
+  if (!got.length) { box.innerHTML = '<div class="meta" style="margin:-6px 0 14px">За этот период источники притока не загружены.</div>'; return; }
+  var sum = names.map(function (n, i) { return got.reduce(function (a, r) { return a + r.v[i]; }, 0); }), un = got.reduce(function (a, r) { return a + r.un; }, 0), T = un + sum.reduce(function (a, b) { return a + b; }, 0), pc = function (x) { return Math.round(100 * x / T) + '%'; };
+  var most = Math.max.apply(null, sum.concat(un)), share = function (col, t, v) { return '<span>' + t + '</span><i><u style="width:' + (100 * v / most).toFixed(1) + '%;background:' + col + '"></u></i><b>' + (v && v / T < .005 ? '<1%' : pc(v)) + '</b><em>' + exFmt(v) + '</em>'; }; // доли вместо «пирога»: мелкие источники видно и можно сравнить
+  box.innerHTML = '<div class="mch" id="msb"></div>'; var el = $('msb');
+  var n = rows.length, W = Math.max(280, el.clientWidth - 28), L = 46, R = 10, pw = W - L - R, st = pw / n, A0 = 8, A1 = 178, H = 200, bw = Math.min(24, Math.max(2, st - 2));
+  var top = Math.max.apply(null, rows.map(function (r) { return r.v ? r.un + r.v.reduce(function (a, b) { return a + b; }, 0) : r.inn; })), tk = monTicks(0, top, 4), mx = tk[tk.length - 1];
+  var Y = function (v) { return A1 - v / mx * (A1 - A0); }, X = function (i) { return L + st * (i + .5); }, f = function (v) { return Math.round(v * 10) / 10; }, s = '';
+  tk.forEach(function (v) { s += '<line class="' + (v ? 'g' : 'z') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(Y(v)) + '" y2="' + f(Y(v)) + '"/><text x="' + (L - 6) + '" y="' + f(Y(v) + 4) + '" text-anchor="end">' + exFmt(v) + '</text>'; });
+  rows.forEach(function (r, i) {
+    var y = 0, seg = function (v, col) { if (!v) return; s += '<rect x="' + f(X(i) - bw / 2) + '" y="' + f(Y(y + v)) + '" width="' + f(bw) + '" height="' + f(Math.max(.5, Y(y) - Y(y + v) - (Y(y) - Y(y + v) > 3 ? 1 : 0))) + '" fill="' + col + '"/>'; y += v; };
+    if (r.v) { r.v.forEach(function (v, j) { seg(v, MSC[j % MSC.length]); }); seg(r.un, MSU); } else seg(r.inn, MSN);
+  });
+  var step = Math.max(1, Math.ceil(n / Math.floor(pw / 46)));
+  for (var i = n - 1; i >= 0; i -= step) s += '<text x="' + f(X(i)) + '" y="' + (H - 4) + '" text-anchor="middle">' + dm(rows[i].d).slice(0, 5) + '</text>';
+  s += '<line id="mshov" class="cx" y1="' + A0 + '" y2="' + A1 + '" style="display:none"/>';
+  el.innerHTML = '<div style="font:600 11px var(--font);margin-bottom:6px">Приток по источникам</div><div class="msh">' +
+    names.map(function (x, j) { return share(MSC[j % MSC.length], esc(x), sum[j]); }).join('') + share(MSU, 'Источник неизвестен', un) + '</div>' + (got.length < n ? '<div class="meta" style="margin-bottom:8px">' + key(MSN, 'источники не загружены: ' + (n - got.length) + ' дн.') + '</div>' : '') +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="Приток по источникам по дням; цифры — в таблице ниже">' + s + '</svg>' +
+    '<div class="meta" style="margin-top:6px">Источники — покупки в приложениях (AppMetrica). Неизвестен — остальной приток: Smart TV и веб без AppMetrica, подключения через оператора.</div>' +
+    '<details style="margin-top:6px"><summary class="meta" style="cursor:pointer">Таблица по источникам</summary><div class="lst" style="margin-top:8px"><table><tr><th>Дата</th>' + names.map(function (x) { return '<th class="k">' + esc(x) + '</th>'; }).join('') + '<th class="k">Неизвестен</th><th class="k">Приток</th></tr>' +
+    rows.slice().reverse().map(function (r) { return '<tr><td class="n">' + dm(r.d) + '</td>' + names.map(function (x, j) { return '<td class="k">' + (r.v ? exFmt(r.v[j]) : '—') + '</td>'; }).join('') + '<td class="k">' + (r.v ? exFmt(r.un) : '—') + '</td><td class="k">' + exFmt(r.inn) + '</td></tr>'; }).join('') + '</table></div></details><div class="mtip"></div>';
+  var sv = el.querySelector('svg'), hv = $('mshov'), tip = el.querySelector('.mtip');
+  sv.onpointermove = sv.onpointerdown = function (e) {
+    var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), r = rows[i], x = X(i);
+    hv.style.display = ''; hv.setAttribute('x1', x); hv.setAttribute('x2', x);
+    tip.innerHTML = '<b>' + dm(r.d) + '</b> · приток <b>' + exFmt(r.inn) + '</b>' + (r.v ? names.map(function (t, j) { return '<br><i style="background:' + MSC[j % MSC.length] + '"></i>' + esc(t) + ': <b>' + exFmt(r.v[j]) + '</b>'; }).join('') + '<br><i style="background:' + MSU + '"></i>Неизвестен: <b>' + exFmt(r.un) + '</b>' : '<br>источники не загружены');
+    tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > el.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = (sv.offsetTop || 40) + 'px';
+  };
+  sv.onpointerleave = function () { hv.style.display = 'none'; tip.style.display = 'none'; };
+}
+/** График: сверху линия «всего подписок» (своя шкала), снизу столбцы приток ↑ / отток ↓; общая ось дат, подсказка по дню. Под осью — полосы popup кампании. */
+function monChart(ds, dm, sg, pops) {
+  var box = $('mch'), n = ds.length, W = Math.max(280, box.clientWidth - 28), L = 46, R = 10, pw = W - L - R, st = pw / n;
+  var A0 = 24, A1 = 124, B0 = 164, B1 = 324, H = 346; // верх и низ двух полей
+  var ticks = monTicks;
+  var mx = function (i) { return Math.max.apply(null, ds.map(function (d) { return d[i]; })); }, mn = Math.min.apply(null, ds.map(function (d) { return d[1]; }));
+  var ta = ticks(mn, mx(1), 3), a0 = ta[0], a1 = ta[ta.length - 1], up = mx(2), dn = mx(3), tb = ticks(-dn, up, 4), b0 = tb[0], b1 = tb[tb.length - 1];
+  var X = function (i) { return L + st * (i + .5); }, YA = function (v) { return A1 - (v - a0) / (a1 - a0 || 1) * (A1 - A0); }, YB = function (v) { return B1 - (v - b0) / (b1 - b0 || 1) * (B1 - B0); };
+  var f = function (v) { return Math.round(v * 10) / 10; }, bw = Math.min(24, Math.max(2, st - 2)), z = YB(0), s = '';
+  s += '<text class="b" x="0" y="11">Всего подписок (шкала не с нуля)</text><text class="b" x="0" y="' + (B0 - 13) + '">Приток и отток за день</text>';
+  ta.forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YA(v)) + '" y2="' + f(YA(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YA(v) + 4) + '" text-anchor="end">' + exFmt(v) + '</text>'; });
+  tb.forEach(function (v) { s += '<line class="' + (v ? 'g' : 'z') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YB(v)) + '" y2="' + f(YB(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YB(v) + 4) + '" text-anchor="end">' + (v < 0 ? '−' : '') + exFmt(Math.abs(v)) + '</text>'; });
+  var bar = function (c, i, v, y) { // скругление только у конца столбца
+    var h = Math.abs(y - z), r = Math.min(4, bw / 2, h), x = X(i) - bw / 2, k = y < z ? 1 : -1; if (!v) return '';
+    return '<path class="' + c + '" d="M' + f(x) + ' ' + f(z) + 'V' + f(y + k * r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + bw - r) + 'Q' + f(x + bw) + ' ' + f(y) + ' ' + f(x + bw) + ' ' + f(y + k * r) + 'V' + f(z) + 'Z"/>'; };
+  ds.forEach(function (d, i) { s += bar('in', i, d[2], YB(d[2])) + bar('out', i, d[3], YB(-d[3])); });
+  s += '<path class="ln" d="' + ds.map(function (d, i) { return (i ? 'L' : 'M') + f(X(i)) + ' ' + f(YA(d[1])); }).join('') + '"/><circle class="pt" r="4" cx="' + f(X(n - 1)) + '" cy="' + f(YA(ds[n - 1][1])) + '"/>';
+  var step = Math.max(1, Math.ceil(n / Math.floor(pw / 46))); // подписи дат — от последнего дня назад, без наложения
+  for (var i = n - 1; i >= 0; i -= step) s += '<text x="' + f(X(i)) + '" y="' + (H - 4) + '" text-anchor="middle">' + dm(ds[i][0]).slice(0, 5) + '</text>';
+  var C1 = B1, lanes = []; // полосы popup: в первую свободную строку
+  if (pops.length) {
+    s += '<text class="b" x="0" y="' + (H + 20) + '">Popup кампании (даты из плана)</text>';
+    pops.forEach(function (p) {
+      var i0 = ds.findIndex(function (d) { return d[0] >= p.a; }), i1 = n - 1; while (i1 > 0 && ds[i1][0] > p.b) i1--;
+      if (i0 < 0 || i1 < i0) return;
+      var k = 0; while (lanes[k] !== undefined && lanes[k] >= i0) k++; lanes[k] = i1;
+      var x = L + st * i0 + 1, w = st * (i1 - i0 + 1) - 2, y = H + 30 + k * 24, c = Math.floor((w - 12) / 6.4), t = String(p.t);
+      s += '<rect class="pp" x="' + f(x) + '" y="' + y + '" width="' + f(w) + '" height="20" rx="4"/>' + (c > 2 ? '<text class="pt1" x="' + f(x + 6) + '" y="' + (y + 14) + '">' + esc(t.length > c ? t.slice(0, c - 1) + '…' : t) + '</text>' : '');
+    });
+    C1 = H + 26 + lanes.length * 24; H += 34 + lanes.length * 24;
+  }
+  s += '<g id="mhov" style="display:none"><line class="cx" y1="' + A0 + '" y2="' + C1 + '"/><circle class="pt" r="4"/></g>';
+  box.innerHTML = '<div class="meta" style="position:absolute;right:14px;top:' + (12 + B0 - 26) + 'px"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#2a78d6"></i> приток &nbsp; <i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#e34948"></i> отток</div>' +
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="Всего подписок, приток и отток по дням; цифры — в таблице ниже">' + s + '</svg><div class="mtip" id="mtip"></div>';
+  var sv = box.querySelector('svg'), g = $('mhov'), tip = $('mtip');
+  sv.onpointermove = sv.onpointerdown = function (e) {
+    var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), d = ds[i], x = X(i);
+    g.style.display = ''; g.firstChild.setAttribute('x1', x); g.firstChild.setAttribute('x2', x); g.lastChild.setAttribute('cx', x); g.lastChild.setAttribute('cy', YA(d[1]));
+    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + exFmt(d[1]) + '</b><br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>' +
+      pops.filter(function (p) { return p.a <= d[0] && d[0] <= p.b; }).map(function (p, j) { return (j ? ', ' : '<br>Popup: ') + esc(p.t); }).join('');
+    tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > box.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
+  };
+  sv.onpointerleave = function () { g.style.display = 'none'; tip.style.display = 'none'; };
 }
 
 /* ── Справка ── */
