@@ -24,6 +24,7 @@ select.site{background:var(--navy2);color:#fff;border:1px solid rgba(255,255,255
 nav{display:flex;gap:4px;overflow-x:auto}
 nav button{background:none;border:0;color:rgba(255,255,255,.78);font:500 14px var(--font);padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
 nav button.on{color:#fff;border-bottom-color:var(--hl)}
+nav button.pin{margin-left:auto;font-size:13px;opacity:.85}nav button.pin:hover{opacity:1}nav button.pin.set{color:#fff;opacity:1} /* 27a */
 main{max-width:1280px;margin:0 auto;padding:20px 16px 60px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;cursor:pointer;font:500 13px var(--font);color:var(--ink)}
@@ -175,6 +176,7 @@ function boot() {
 (function () { // площадка и оформление по ссылке: #код[/площадка] (26b) или старое ?s=…&k=…
   var q = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)).split('/');
   var s0 = q.get('s') || h[1] || '', k0 = q.get('k') || h[0] || '';
+  if (k0 && !s0 && startGet().c === k0) s0 = startGet().s || ''; // 27a: стартовая страница — оператор, если в ссылке его нет
   if (!k0) { document.body.innerHTML = '<div style="font:18px Arial;padding:48px 32px;color:#1f3a5f;max-width:600px;line-height:1.5">Привет! Чтобы открыть вашу партнёрскую страницу, ' +
     'введите полную ссылку. Если потеряли — обратитесь к коллегам из Лайфстрим.</div>'; document.title = 'План промо'; return; }
   gsr().withSuccessHandler(function (i) {
@@ -195,17 +197,39 @@ function who(s) {
 function load() {
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
-    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; nav(); render(); }) // 10a: маркетолог — план только списком
+    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; nav(); render(); }) // 10a: маркетолог — план только списком
   .withFailureHandler(function (e) { $('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).pw_data(P);
 }
-function nav() {
+function tabs() {
   var t = [['plan', 'План'], ['cal', 'Календарь'], ['day', 'Витрина сегодня']];
   if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги'], ['inv', 'Инвентарь']]; // 10a: веб маркетолога; 10e: + справочник инвентаря
   if (D.push && !D.mkt) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
   if (D.inner) t.push(['mon', 'Промо-монитор']); // KUST-185: только внутренняя ссылка
   t.push(['help', 'Как пользоваться']);
-  $('nav').innerHTML = t.map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('');
+  return t;
+}
+/* 27a. Стартовая страница «для своих»: оператор + вкладка, хранится в этом браузере (pw_start: c — код ссылки, s — площадка, t — вкладка).
+   Вкладка открывается при любом входе по внутренней ссылке; оператор — когда в ссылке его нет (#код): это делает загрузчик в tools/make_static.py.
+   Вкладки у площадки нет или подписки «Промо-монитора» не настроены — открываем «План». */
+function startGet() { try { return JSON.parse(localStorage.getItem('pw_start')) || {}; } catch (e) { return {}; } }
+function startOk(t) { return tabs().some(function (x) { return x[0] === t; }) && !(t === 'mon' && !D.monErr && !(D.mon || []).length); }
+function startIs() { var x = startGet(); return x.s === PS && x.t === TAB; }
+function startPin() {
+  try {
+    if (startIs()) localStorage.removeItem('pw_start');
+    else {
+      localStorage.setItem('pw_start', JSON.stringify({ c: window.CODE || PK, s: PS, t: TAB }));
+      if (window.CODE) history.replaceState(null, '', location.pathname + '#' + window.CODE); // адрес без оператора — его и класть в закладки
+    }
+  } catch (e) { alert('Браузер не дал сохранить стартовую страницу'); }
+  nav();
+}
+function nav() {
+  var on = D.inner && startIs();
+  $('nav').innerHTML = tabs().map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('') +
+    (D.inner && startOk(TAB) ? '<button class="pin' + (on ? ' set' : '') + '" onclick="startPin()" title="' + (on ? 'Открывается по ссылке без оператора в конце. Нажмите, чтобы отменить' : 'Запомнить оператора и вкладку в этом браузере') + '">' +
+      (on ? '★ Стартовая страница' : '☆ Сделать стартовой') + '</button>' : '');
 }
 function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv, mon: rMon })[TAB](); } // 10a: + вкладки маркетолога
 function monthBar() {
@@ -862,6 +886,7 @@ function rHelp() {
     '<p><b>Календарь</b> — те же форматы по дням месяца. <b>Витрина сегодня</b> — что фактически стоит на главном экране.</p>' +
     (D.push && D.pushRo ? '<p><b>Push</b> — тексты push, которые отправляем мы: запланированные и отправленные с начала месяца. Есть вопрос или правка к тексту — оставьте комментарий под карточкой.</p>' : '') + (D.push && !D.pushRo ? '<p><b>Push к отправке</b> — готовые тексты и диплинки; кампанию в AppMetrica называйте как в карточке, после отправки отметьте «Отправлено».</p>' : '') +
     (D.props ? '<p><b>Предложить тайтл</b> — форма и список ваших предложений со статусами.</p>' : '') +
+    (D.inner ? '<p><b>Стартовая страница</b> — откройте нужного оператора и вкладку и нажмите «☆ Сделать стартовой» справа в строке вкладок. Дальше внутренняя ссылка без оператора в конце сразу открывает их. Ссылка с оператором (…/kt) открывает его. Запоминается в этом браузере.</p>' : '') +
     '<p class="meta">Показано только запланированное. Данные обновляются несколько раз в день (время — справа вверху).</p></div></div>';
 }
 function rHelpMkt() { // 10a
