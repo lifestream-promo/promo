@@ -805,7 +805,7 @@ function rMon() {
     '<div class="lst"><table><tr><th>Дата</th><th class="k">Всего</th><th class="k">Приток</th><th class="k">Отток</th><th class="k">Чистый</th></tr>' +
     '<tr class="tot">' + tr('Итого, ' + ds.length + ' дн.', '', inn, out) + '</tr>' +
     ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), ap(fut(d[0])) + exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('') + '</table></div>' +
-    '<div class="meta" style="margin-top:8px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' + (X.net ? '' : ' Приток = покупки в приложениях × коэффициент (' + esc(X.how) + '). Отток = приток минус изменение базы.') : 'Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.') + '</div>';
+    '<div class="meta" style="margin-top:8px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' + (X.net ? '' : ' ' + (X.flow ? esc(X.flow) : 'Приток = покупки в приложениях × коэффициент (' + esc(X.how) + ').') + ' Отток = приток минус изменение базы.') : 'Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.') + '</div>';
   monChart(ds, dm, sg, monPops(c, ds[0][0], last[0]), X);
   if (c.chan) monSrc(c, ds, dm);
 }
