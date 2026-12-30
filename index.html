@@ -780,6 +780,20 @@ function rSum() {
 /* ── Промо-монитор (KUST-185, только внутренняя ссылка): плашки за период + таблица по дням ── */
 var MCI = 0, MOF = 'all', MPER = 'from'; // подписка (№ в листе «Промо-монитор: подписки»), оффер («Все» = сумма) и период: 'from' — с начала кампании, иначе число последних дней
 /** Дни кампании по офферу: [[дата, всего, приток, отток]]; 'all' — сумма офферов по дням. */
+/** Приток известен только по неделям (MobiKino): X.wk — последний день закрытой недели. Дни периода → недели с понедельника: { a, b — номера дней, inn, out, ok }. */
+function monWeeks(ds, X) {
+  if (!X || !X.wk) return null;
+  var o = [], x;
+  ds.forEach(function (d, i) { var p = d[0].split('-'); if (!x || new Date(+p[0], p[1] - 1, +p[2]).getDay() === 1) o.push(x = { a: i, inn: 0, out: 0 }); x.b = i; x.inn += d[2]; x.out += d[3]; x.ok = d[0] <= X.wk; });
+  return o;
+}
+/** Итоги периода: приток и отток недельных площадок — только по закрытым неделям (till), чистый прирост — всегда по базе. */
+function monSum(ds, X) {
+  var r = { inn: 0, out: 0, net: 0, till: '', no: !!(X && X.net) }, w = monWeeks(ds, X);
+  ds.forEach(function (d) { r.net += d[2] - d[3]; if (!w) { r.inn += d[2]; r.out += d[3]; } });
+  if (w) { w = w.filter(function (x) { return x.ok; }); w.forEach(function (x) { r.inn += x.inn; r.out += x.out; }); if (w.length) r.till = ds[w[w.length - 1].b][0]; else r.no = true; }
+  return r;
+}
 function monDays(c, of) {
   var by = {};
   c.offers.forEach(function (o) { if (of !== 'all' && o.id !== of) return;
@@ -798,13 +812,13 @@ function rMon() {
   var h = '<div class="bar">' + (C.length > 1 ? C.map(function (x, i) { return '<button class="chip' + (x === c ? ' on' : '') + '" onclick="MCI=' + i + ';render()">' + esc(x.name) + '</button>'; }).join('') : '<b>' + esc(c.name) + '</b>') + '<span class="sp2"></span>' + (c.offers.length > 1 ? chip('MOF', 'all', 'Все') + c.offers.map(function (o) { return chip('MOF', o.id, o.name); }).join('') : '') +
     '<span class="sp2"></span>' + (c.from ? chip('MPER', 'from', 'с ' + dm(c.from).slice(0, 5)) : '') + ['7', '14', '30'].map(function (n) { return chip('MPER', n, n + ' дней'); }).join('') + '</div>';
   if (!ds.length) { $('main').innerHTML = h + '<div class="empty">За этот период данных нет</div>'; return; }
-  var last = ds[ds.length - 1], inn = 0, out = 0; ds.forEach(function (d) { inn += d[2]; out += d[3]; });
+  var last = ds[ds.length - 1], MS = monSum(ds, c.extra), inn = MS.inn, out = MS.out, WK = monWeeks(ds, c.extra), per = MS.till ? ' по ' + dm(MS.till).slice(0, 5) : ' за период';
   var X = c.extra || null, est = !!(X && X.fact), fut = function (d) { return est && d > X.fact; }, q = function (v, e) { return e ? Math.round(v / 10) * 10 : v; }, ap = function (e) { return e ? '≈ ' : ''; }; // KUST-185: X.fact — последний день, где база взята из Tableau; дальше оценка
   var tr = function (n, tot, i, o) { return '<td class="n">' + n + '</td><td class="k">' + tot + '</td><td class="k">' + sg(i) + '</td><td class="k">' + sg(-o) + '</td><td class="k">' + sg(i - o) + '</td>'; };
-  $('main').innerHTML = h + '<div class="stats">' + exStat(ap(fut(last[0])) + exFmt(q(last[1], fut(last[0]))), 'подписок на ' + dm(last[0]) + (fut(last[0]) ? ', оценка' : '')) + (X && X.net ? '' : exStat(ap(est) + sg(q(inn, est)), 'приток за период') + exStat(ap(est) + sg(-q(out, est)), 'отток за период')) + exStat(ap(fut(last[0])) + sg(q(inn - out, fut(last[0]))), 'чистый прирост') + '</div>' + '<div class="mch" id="mch"></div><div id="msrc"></div>' +
-    '<div class="lst"><table><tr><th>Дата</th><th class="k">Всего</th><th class="k">Приток</th><th class="k">Отток</th><th class="k">Чистый</th></tr>' +
-    '<tr class="tot">' + tr('Итого, ' + ds.length + ' дн.', '', inn, out) + '</tr>' +
-    ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), ap(fut(d[0])) + exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('') + '</table></div>' +
+  $('main').innerHTML = h + '<div class="stats">' + exStat(ap(fut(last[0])) + exFmt(q(last[1], fut(last[0]))), 'подписок на ' + dm(last[0]) + (fut(last[0]) ? ', оценка' : '')) + (MS.no ? '' : exStat(ap(est) + sg(q(inn, est)), 'приток' + per) + exStat(ap(est) + sg(-q(out, est)), 'отток' + per)) + exStat(ap(fut(last[0])) + sg(q(MS.net, fut(last[0]))), 'чистый прирост' + (MS.till ? ' за период' : '')) + '</div>' + '<div class="mch" id="mch"></div><div id="msrc"></div>' +
+    '<div class="lst"><table><tr><th>' + (WK ? 'Неделя' : 'Дата') + '</th><th class="k">' + (WK ? 'Всего на конец' : 'Всего') + '</th><th class="k">Приток</th><th class="k">Отток</th><th class="k">Чистый</th></tr>' +
+    (WK ? WK.slice().reverse().map(function (w) { var a = dm(ds[w.a][0]).slice(0, 5), b = dm(ds[w.b][0]), e = ds[w.b][0]; return '<tr><td class="n">' + (w.a === w.b ? b : a + ' – ' + b) + '</td><td class="k">' + ap(fut(e)) + exFmt(ds[w.b][1]) + '</td>' + (w.ok ? '<td class="k">≈ ' + sg(q(w.inn, true)) + '</td><td class="k">≈ ' + sg(-q(w.out, true)) + '</td>' : '<td class="k">—</td><td class="k">—</td>') + '<td class="k">' + ap(fut(e)) + sg(w.inn - w.out) + '</td></tr>'; }).join('') :
+    '<tr class="tot">' + tr('Итого, ' + ds.length + ' дн.', '', inn, out) + '</tr>' + ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), ap(fut(d[0])) + exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('')) + '</table></div>' +
     '<div class="meta" style="margin-top:8px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' + (X.net ? '' : ' ' + (X.flow ? esc(X.flow) : 'Приток = покупки в приложениях × коэффициент (' + esc(X.how) + ').') + ' Отток = приток минус изменение базы.') : 'Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.') + '</div>';
   monChart(ds, dm, sg, monPops(c, ds[0][0], last[0]), X);
   if (c.chan) monSrc(c, ds, dm);
@@ -836,6 +850,10 @@ function monSrc(c, ds, dm) {
   if (MOF !== 'all') { box.innerHTML = '<div class="meta" style="margin:-6px 0 14px">Источники притока считаются по подписке целиком — переключите на «Все».</div>'; return; }
   var rows = ds.map(function (d) { var v = c.chan.days[d[0]]; return { d: d[0], inn: d[2], v: v, un: v ? Math.max(0, d[2] - v.reduce(function (a, b) { return a + b; }, 0)) : 0 }; }), got = rows.filter(function (r) { return r.v; });
   if (!got.length) { box.innerHTML = '<div class="meta" style="margin:-6px 0 14px">За этот период источники притока не загружены.</div>'; return; }
+  if (c.extra && c.extra.wk) { // подключают вне приложения: по дням раскладывать нечего
+    var bs = names.map(function (t, j) { return [t, got.reduce(function (a, r) { return a + r.v[j]; }, 0)]; }).filter(function (x) { return x[1]; }), bn = bs.reduce(function (a, x) { return a + x[1]; }, 0);
+    box.innerHTML = '<div class="meta" style="margin:-6px 0 14px">Источники видны только у покупок в приложении, за период их ' + bn + (bn ? ': ' + bs.map(function (x) { return esc(x[0]) + ' — ' + x[1]; }).join(', ') : '') + '. Остальные подключили вне приложения.</div>'; return;
+  }
   var sum = names.map(function (n, i) { return got.reduce(function (a, r) { return a + r.v[i]; }, 0); }), un = got.reduce(function (a, r) { return a + r.un; }, 0), T = un + sum.reduce(function (a, b) { return a + b; }, 0), pc = function (x) { return Math.round(100 * x / T) + '%'; };
   var most = Math.max.apply(null, sum.concat(un)), share = function (col, t, v) { return '<span>' + t + '</span><i><u style="width:' + (100 * v / most).toFixed(1) + '%;background:' + col + '"></u></i><b>' + (v && v / T < .005 ? '<1%' : pc(v)) + '</b><em>' + exFmt(v) + '</em>'; }; // доли вместо «пирога»: мелкие источники видно и можно сравнить
   box.innerHTML = '<div class="mch" id="msb"></div>'; var el = $('msb');
@@ -871,17 +889,25 @@ function monChart(ds, dm, sg, pops, MX) {
   var A0 = 24, A1 = 124, B0 = 164, B1 = 324, H = 346; // верх и низ двух полей
   var ticks = monTicks;
   var mx = function (i) { return Math.max.apply(null, ds.map(function (d) { return d[i]; })); }, mn = Math.min.apply(null, ds.map(function (d) { return d[1]; }));
-  var ta = ticks(mn, mx(1), 3), a0 = ta[0], a1 = ta[ta.length - 1], up = mx(2), dn = mx(3), tb = ticks(-dn, up, 4), b0 = tb[0], b1 = tb[tb.length - 1];
+  var ta = ticks(mn, mx(1), 3), a0 = ta[0], a1 = ta[ta.length - 1], up = mx(2), dn = mx(3), WK = monWeeks(ds, MX), wv = function (w, k) { return w[k] / (w.b - w.a + 1); }, tb = WK ? (up = Math.max.apply(null, [1].concat(WK.map(function (w) { return w.ok ? wv(w, 'inn') : 0; }))), dn = Math.max.apply(null, [1].concat(WK.map(function (w) { return w.ok ? wv(w, 'out') : 0; }))), ticks(-dn, up, 4)) : ticks(-dn, up, 4), b0 = tb[0], b1 = tb[tb.length - 1];
   var X = function (i) { return L + st * (i + .5); }, YA = function (v) { return A1 - (v - a0) / (a1 - a0 || 1) * (A1 - A0); }, YB = function (v) { return B1 - (v - b0) / (b1 - b0 || 1) * (B1 - B0); };
   var est = !!(MX && MX.fact), fut = function (i) { return est && ds[i][0] > MX.fact; }, nf = est ? ds.filter(function (d) { return d[0] <= MX.fact; }).length : n; // nf — сколько дней с фактом базы
   var f = function (v) { return Math.round(v * 10) / 10; }, bw = Math.min(24, Math.max(2, st - 2)), z = YB(0), s = '';
-  s += '<text class="b" x="0" y="11">Всего подписок (шкала не с нуля)</text><text class="b" x="0" y="' + (B0 - 13) + '">' + (MX && MX.net ? 'Чистое изменение базы за день' : 'Приток и отток за день') + '</text>';
+  s += '<text class="b" x="0" y="11">Всего подписок (шкала не с нуля)</text><text class="b" x="0" y="' + (B0 - 13) + '">' + (MX && MX.net ? 'Чистое изменение базы за день' : WK ? (W < 480 ? 'В среднем за день' : 'Приток и отток: среднее за день в каждой неделе') : 'Приток и отток за день') + '</text>';
   ta.forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YA(v)) + '" y2="' + f(YA(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YA(v) + 4) + '" text-anchor="end">' + exFmt(v) + '</text>'; });
   tb.forEach(function (v) { s += '<line class="' + (v ? 'g' : 'z') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YB(v)) + '" y2="' + f(YB(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YB(v) + 4) + '" text-anchor="end">' + (v < 0 ? '−' : '') + exFmt(Math.abs(v)) + '</text>'; });
-  var bar = function (c, i, v, y) { // скругление только у конца столбца
-    var h = Math.abs(y - z), r = Math.min(4, bw / 2, h), x = X(i) - bw / 2, k = y < z ? 1 : -1; if (!v) return '';
-    return '<path class="' + c + (est ? ' est' + (fut(i) ? ' fut' : '') : '') + '" d="M' + f(x) + ' ' + f(z) + 'V' + f(y + k * r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + bw - r) + 'Q' + f(x + bw) + ' ' + f(y) + ' ' + f(x + bw) + ' ' + f(y + k * r) + 'V' + f(z) + 'Z"/>'; };
-  ds.forEach(function (d, i) { s += bar('in', i, d[2], YB(d[2])) + bar('out', i, d[3], YB(-d[3])); });
+  var bar = function (c, i, v, y, wx, ww) { // скругление только у конца столбца; wx, ww — столбец шириной в неделю
+    var w = ww || bw, h = Math.abs(y - z), r = Math.min(4, w / 2, h), x = ww ? wx : X(i) - w / 2, k = y < z ? 1 : -1; if (!v) return '';
+    return '<path class="' + c + (est ? ' est' + (!ww && fut(i) ? ' fut' : '') : '') + '" d="M' + f(x) + ' ' + f(z) + 'V' + f(y + k * r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + w - r) + 'Q' + f(x + w) + ' ' + f(y) + ' ' + f(x + w) + ' ' + f(y + k * r) + 'V' + f(z) + 'Z"/>'; };
+  if (WK) { // недельные столбцы с подписью; незакрытые недели — словами, а не выдуманным числом
+    var o1 = -1;
+    WK.forEach(function (w) {
+      var x0 = L + st * w.a + 1, ww = st * (w.b - w.a + 1) - 2, a = wv(w, 'inn'), b = wv(w, 'out'), t = function (v, y) { return ww < 24 || Math.abs(y - z) < 18 ? '' : '<text x="' + f(x0 + ww / 2) + '" y="' + f(y < z ? y + 15 : y - 6) + '" text-anchor="middle" style="fill:var(--ink)">' + (ww > 40 ? '≈ ' : '') + Math.round(v) + '</text>'; };
+      if (!w.ok) { if (o1 < 0) o1 = w.a; return; }
+      s += bar('in', w.a, a, YB(a), x0, ww) + bar('out', w.a, b, YB(-b), x0, ww) + t(a, YB(a)) + t(b, YB(-b));
+    });
+    if (o1 >= 0) { var ow = st * (n - o1); s += '<text x="' + f(L + st * o1 + ow / 2) + '" y="' + f(z - 8) + '" text-anchor="middle">' + (ow > 170 ? 'неделя ещё не закрылась' : ow > 70 ? 'ещё нет' : '') + '</text>'; }
+  } else ds.forEach(function (d, i) { s += bar('in', i, d[2], YB(d[2])) + bar('out', i, d[3], YB(-d[3])); });
   var ln = function (a, b, cl) { return b - a > 0 ? '<path class="ln' + cl + '" d="' + ds.slice(a, b).map(function (d, i) { return (i ? 'L' : 'M') + f(X(a + i)) + ' ' + f(YA(d[1])); }).join('') + '"/>' : ''; };
   s += ln(0, nf, '') + (nf < n ? ln(Math.max(0, nf - 1), n, ' dash') : '') + '<circle class="pt" r="4" cx="' + f(X(n - 1)) + '" cy="' + f(YA(ds[n - 1][1])) + '"/>';
   var step = Math.max(1, Math.ceil(n / Math.floor(pw / 46))); // подписи дат — от последнего дня назад, без наложения
@@ -905,7 +931,7 @@ function monChart(ds, dm, sg, pops, MX) {
   sv.onpointermove = sv.onpointerdown = function (e) {
     var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), d = ds[i], x = X(i);
     g.style.display = ''; g.firstChild.setAttribute('x1', x); g.firstChild.setAttribute('x2', x); g.lastChild.setAttribute('cx', x); g.lastChild.setAttribute('cy', YA(d[1]));
-    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + (fut(i) ? '≈ ' : '') + exFmt(d[1]) + '</b><br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>' +
+    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + (fut(i) ? '≈ ' : '') + exFmt(d[1]) + '</b>' + (WK ? '<br>За день: <b>' + (sg(d[2] - d[3]) || '0') + '</b>' + WK.filter(function (w) { return w.a <= i && i <= w.b; }).map(function (w) { return w.ok ? '<br>За неделю ' + dm(ds[w.a][0]).slice(0, 5) + ' – ' + dm(ds[w.b][0]).slice(0, 5) + ':<br><i style="background:#2a78d6"></i>приток <b>≈ ' + sg(Math.round(w.inn / 10) * 10) + '</b><br><i style="background:#e34948"></i>отток <b>≈ ' + sg(-Math.round(w.out / 10) * 10) + '</b>' : '<br>Приток и отток — когда неделя закроется'; }).join('') : '<br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>') +
       pops.filter(function (p) { return p.a <= d[0] && d[0] <= p.b; }).map(function (p, j) { return (j ? ', ' : '<br>Popup: ') + esc(p.t); }).join('');
     tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > box.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
   };
@@ -969,9 +995,9 @@ function prjMon() {
   var h = '<h3 style="margin:4px 0 8px">Подписки Амедиатеки у оператора</h3><div class="bar">' + S.map(function (y, i) { return chip(y === x, 'PMI=' + i, y.name); }).join('') + '<span class="sp2"></span>' +
     (c.from ? chip(PMP === 'from', "PMP=\'from\'", 'с ' + dm(c.from).slice(0, 5)) : '') + ['7', '14', '30'].map(function (n) { return chip(PMP === n, "PMP=\'" + n + "\'", n + ' дней'); }).join('') + '</div>';
   if (!ds.length) { box.innerHTML = h + '<div class="empty">За этот период данных нет</div>'; return; }
-  var X = c.extra || null, last = ds[ds.length - 1], est = !!(X && X.fact), fut = est && last[0] > X.fact, net = X && X.net, inn = 0, out = 0; ds.forEach(function (d) { inn += d[2]; out += d[3]; });
+  var X = c.extra || null, last = ds[ds.length - 1], est = !!(X && X.fact), fut = est && last[0] > X.fact, MS = monSum(ds, X), inn = MS.inn, out = MS.out, per = MS.till ? ' по ' + dm(MS.till).slice(0, 5) : '';
   var q = function (v, e) { return e ? Math.round(v / 10) * 10 : v; }, ap = function (e) { return e ? '≈ ' : ''; };
-  box.innerHTML = h + '<div class="pjm"><b>' + ap(fut) + exFmt(q(last[1], fut)) + '</b> подписок на ' + dm(last[0]) + (net ? '' : ' <span>приток <b>' + ap(est) + sg(q(inn, est)) + '</b></span> <span>отток <b>' + ap(est) + sg(-q(out, est)) + '</b></span>') + ' <span>чистый прирост <b>' + ap(fut) + sg(q(inn - out, fut)) + '</b></span></div>' +
+  box.innerHTML = h + '<div class="pjm"><b>' + ap(fut) + exFmt(q(last[1], fut)) + '</b> подписок на ' + dm(last[0]) + (MS.no ? '' : ' <span>приток' + per + ' <b>' + ap(est) + sg(q(inn, est)) + '</b></span> <span>отток' + per + ' <b>' + ap(est) + sg(-q(out, est)) + '</b></span>') + ' <span>чистый прирост' + (per ? ' за период' : '') + ' <b>' + ap(fut) + sg(q(MS.net, fut)) + '</b></span></div>' +
     '<div class="mch" id="mch" style="margin-bottom:6px"></div><div class="meta" style="margin:0 0 26px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' : 'Данные Tableau по ' + dm(last[0]) + '.') + ' Подробнее — вкладка «Промо-монитор» на странице оператора.</div>';
   var mo = x.site === PS ? D.months : PMO[x.site];
   monChart(ds, dm, sg, mo && mo !== 'wait' ? monPops(c, ds[0][0], last[0], mo) : [], X);
