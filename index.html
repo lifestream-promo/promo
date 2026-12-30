@@ -143,7 +143,7 @@ body.pj{--navy:#1f3a5f;--navy2:#2c4f7c;--top:#1f3a5f;--topInk:#fff;--bg:#f4f6f9;
 .pjx{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}.pjx span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}.pjx.many span:last-child{display:flex;justify-content:flex-end}
 .pjm{font-size:14px;margin:0 0 10px;color:var(--muted)}.pjm b{color:var(--ink);font-variant-numeric:tabular-nums}.pjm span{margin-left:16px;white-space:nowrap}
 .pjk{display:grid;grid-template-columns:max-content minmax(150px,1.5fr) max-content repeat(3,minmax(70px,1fr));gap:9px 14px;align-items:center;font-size:12px}.pjk .h{font-size:11px;color:var(--muted)}.pjk .q{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.pjk .q u{display:block;height:12px;border-radius:0 4px 4px 0;background:#2a78d6;flex:none}.pjk .q.o u{background:#a9c6ec}.pjk small{display:block;color:var(--muted);font-size:11px}
-.pjd{margin:0 0 26px}.pjd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}.pjd[open] summary{margin-bottom:8px}
+.prj tr.pjn td{border-top:2px solid var(--line)}.pjd{margin:0 0 26px}.pjd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}.pjd[open] summary{margin-bottom:8px}
 @media(max-width:640px){.pjr{grid-template-columns:minmax(70px,max-content) minmax(60px,1fr) 44px;gap:9px 8px}.pjr .o2{display:none}.pjk{grid-template-columns:62px minmax(0,1fr) 38px 64px 56px;gap:10px 8px}.pjk span{overflow-wrap:anywhere}.pjk .o2,.pjk .q u{display:none}.pjm span{display:inline-block;margin:0 14px 0 0}.pjm{line-height:1.6}}
 .prj td.s{padding-left:26px;color:var(--muted)}.prj td.z{color:var(--muted)}.prj tr.g td{font-weight:600}.prj td.w{white-space:normal;min-width:220px}
 </style>
@@ -943,8 +943,18 @@ function rProj() {
   h += '<h3 style="margin:4px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? prjTrk(T) + '<details class="pjd" style="margin-bottom:8px"><summary>Таблица по трекерам</summary><div class="lst prj"><table><tr><th>Оператор</th><th>Трекер</th><th>Создан</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
     T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name.replace(/ (Сайма|Нур)$/, '')) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + prjMade(r[7]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2, 7).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div></details>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
     '<div class="meta" style="margin-top:8px">Купили — люди, которые пришли по трекеру и потом оформили любую подписку в приложении. Дата создания определена по номеру трекера: отдельно AppMetrica её не отдаёт.' + (zero.length ? ' Трекеров нет: ' + esc(zero.join(', ')) + '.' : '') + (miss.length ? ' Нет данных по трекерам: ' + esc(miss.join(', ')) + '.' : '') + '</div>' +
-    '<div class="meta" style="margin-top:12px">Обновлено ' + esc(pr.upd) + '</div>';
-  $('main').innerHTML = h; prjMon();
+    '<div id="per"></div><div class="meta" style="margin-top:12px">Обновлено ' + esc(pr.upd) + '</div>';
+  $('main').innerHTML = h; prjMon(); prjErr();
+}
+/** Внизу — ошибки при подключении подписки: оператор × код × текст, за последние 7 дней. Общая для всех проектов, данные — PRJ[0].errs. */
+var PEG = 'Амедиатека';
+function prjErr() {
+  var box = $('per'), E = PRJ && PRJ[0] && PRJ[0].errs; if (!box || !E || !E.rows || !E.rows.length) return;
+  var dm = function (d) { return String(d).split('-').reverse().join('.').slice(0, 5); }, am = PEG === 'Амедиатека', R = E.rows.filter(function (r) { return r[0] === PEG; });
+  box.innerHTML = '<h3 style="margin:28px 0 8px">Ошибки при подключении подписки</h3><div class="bar">' + ['Амедиатека', 'Все подписки'].map(function (g) { return '<button class="chip' + (g === PEG ? ' on' : '') + '" onclick="PEG=\'' + g + '\';prjErr()">' + g + '</button>'; }).join('') + '<span class="sp2"></span><span class="meta">' + dm(E.from) + '–' + dm(E.to) + '</span></div>' +
+    '<div class="lst prj"><table><tr><th>Оператор</th>' + (am ? '<th>Подписка</th>' : '') + '<th>Код</th><th>Текст ошибки</th><th class="k">Абонентов</th><th class="k">Пытались подключить</th><th class="k">Доля</th></tr>' +
+    R.map(function (r, i) { var p = r[6] ? 100 * r[5] / r[6] : 0; return '<tr' + (i && R[i - 1][1] !== r[1] ? ' class="pjn"' : '') + '><td class="n">' + esc(r[1]) + '</td>' + (am ? '<td>' + esc(r[2]) + '</td>' : '') + '<td>' + (esc(r[3]) || '–') + '</td><td class="w">' + esc(r[4]) + '</td><td class="k">' + exFmt(r[5]) + '</td><td class="k z">' + exFmt(r[6]) + '</td><td class="k" style="background:rgba(227,73,72,' + (p / 100 * .32).toFixed(2) + ')">' + (p < 1 ? '<1' : Math.round(p)) + '%</td></tr>'; }).join('') +
+    '</table></div><div class="meta" style="margin-top:8px">Абонент — устройство с приложением. Пытались подключить — получили ошибку или успешно подключили; отказавшиеся сами не считаются. Один абонент может попасть в несколько строк, поэтому не складываем. Текст — как в приложении, переводы сведены к русскому. Строки меньше 5 абонентов или 1% ошибок не показаны.</div>';
 }
 /** Наверху — подписки оператора: тот же график, что в «Промо-мониторе», с переключением операторов. Popup под графиком — из плана площадки: догружаем при первом выборе (PMO). */
 var PMI = 0, PMP = 'from', PMO = {};
