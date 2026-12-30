@@ -129,6 +129,9 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .mtip{position:absolute;top:0;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:12px;line-height:1.5;pointer-events:none;white-space:nowrap;display:none;color:var(--ink)}
 .msh{display:grid;grid-template-columns:max-content minmax(60px,420px) max-content max-content;gap:5px 10px;align-items:center;font-size:12px;margin:4px 0 14px}.msh i{height:12px;background:#f3f5f8;border-radius:3px;overflow:hidden}.msh u{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0}.msh b{text-align:right}.msh em{font-style:normal;color:var(--muted);text-align:right}
 .mtip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+/* KUST-185: расчётные столбцы бледные, дни без факта Tableau — пунктиром; KUST-251: таблицы спецпроекта */
+.mch .est{fill-opacity:.45}.mch .in.est{stroke:#2a78d6}.mch .out.est{stroke:#e34948}.mch .fut{stroke-dasharray:3 2}.mch .ln.dash{stroke-dasharray:5 4}
+.prj td.s{padding-left:26px;color:var(--muted)}.prj td.z{color:var(--muted)}.prj tr.g td{font-weight:600}.prj td.w{white-space:normal;min-width:220px}
 </style>
 
 </head>
@@ -150,7 +153,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 var API = 'https://script.google.com/macros/s/AKfycbx-zxX61Ur7BSWDLnlcCfTFGeIbmQ8ElYGD7d_edu2pGvB-ZYa-bc9ixjn3sCYn_6zR/exec';
 function gsr() {
   var ok = function () {}, er = function (e) { alert(e.message); }, o = { withSuccessHandler: function (f) { ok = f; return o; }, withFailureHandler: function (f) { er = f; return o; } };
-  ['pw_init', 'pw_data', 'pw_comment', 'pw_push', 'pw_propose', 'pw_url', 'pw_ext', 'pw_extSave'].forEach(function (n) {
+  ['pw_init', 'pw_data', 'pw_comment', 'pw_push', 'pw_propose', 'pw_url', 'pw_ext', 'pw_extSave', 'pw_projects'].forEach(function (n) {
     o[n] = function () { var a = [].slice.call(arguments);
       fetch(API + '?api=' + n + '&a=' + encodeURIComponent(JSON.stringify(a)), { credentials: 'omit', redirect: 'follow' })
         .then(function (r) { return r.json(); })
@@ -176,6 +179,7 @@ function boot() {
 (function () { // площадка и оформление по ссылке: #код[/площадка] (26b) или старое ?s=…&k=…
   var q = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)).split('/');
   var s0 = q.get('s') || h[1] || '', k0 = q.get('k') || h[0] || '';
+  if (s0 === 'projects') { s0 = ''; window.GO = 'proj'; } // KUST-251: …/#код/projects — «Спецпроекты», площадка любая
   if (k0 && !s0 && startGet().c === k0) s0 = startGet().s || ''; // 27a: стартовая страница — оператор, если в ссылке его нет
   if (!k0) { document.body.innerHTML = '<div style="font:18px Arial;padding:48px 32px;color:#1f3a5f;max-width:600px;line-height:1.5">Привет! Чтобы открыть вашу партнёрскую страницу, ' +
     'введите полную ссылку. Если потеряли — обратитесь к коллегам из Лайфстрим.</div>'; document.title = 'План промо'; return; }
@@ -197,7 +201,7 @@ function who(s) {
 function load() {
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
-    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; nav(); render(); }) // 10a: маркетолог — план только списком
+    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; if (D.inner && window.GO) { TAB = window.GO; window.GO = ''; } nav(); render(); }) // 30w: адрес …/projects открывает «Спецпроекты»; 10a: маркетолог — план только списком
   .withFailureHandler(function (e) { $('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).pw_data(P);
 }
 function tabs() {
@@ -205,7 +209,7 @@ function tabs() {
   if (D.mkt) t = [['plan', 'План месяца'], ['rec', 'Рекомендации'], ['work', 'В работе'], ['sum', 'Итоги'], ['inv', 'Инвентарь']]; // 10a: веб маркетолога; 10e: + справочник инвентаря
   if (D.push && !D.mkt) t.push(['push', D.pushRo ? 'Push' : 'Push к отправке']);
   if (D.props) t.push(['props', 'Предложить тайтл']);
-  if (D.inner) t.push(['mon', 'Промо-монитор']); // KUST-185: только внутренняя ссылка
+  if (D.inner) t.push(['mon', 'Промо-монитор'], ['proj', 'Спецпроекты']); // KUST-185, KUST-251: только внутренняя ссылка
   t.push(['help', 'Как пользоваться']);
   return t;
 }
@@ -231,7 +235,7 @@ function nav() {
     (D.inner && startOk(TAB) ? '<button class="pin' + (on ? ' set' : '') + '" onclick="startPin()" title="' + (on ? 'Открывается по ссылке без оператора в конце. Нажмите, чтобы отменить' : 'Запомнить оператора и вкладку в этом браузере') + '">' +
       (on ? '★ Стартовая страница' : '☆ Сделать стартовой') + '</button>' : '');
 }
-function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv, mon: rMon })[TAB](); } // 10a: + вкладки маркетолога
+function render() { ({ plan: rPlan, cal: rCal, day: rDay, push: rPush, props: rProps, help: rHelp, rec: rRec, work: rWork, sum: rSum, inv: rInv, mon: rMon, proj: rProj })[TAB](); } // 10a: + вкладки маркетолога
 function monthBar() {
   return D.months.map(function (m, i) { return '<button class="chip' + (i === MI ? ' on' : '') + '" onclick="MI=' + i + ';render()">' + esc(m.name) + '</button>'; }).join('');
 }
@@ -767,13 +771,14 @@ function rMon() {
     '<span class="sp2"></span>' + (c.from ? chip('MPER', 'from', 'с ' + dm(c.from).slice(0, 5)) : '') + ['7', '14', '30'].map(function (n) { return chip('MPER', n, n + ' дней'); }).join('') + '</div>';
   if (!ds.length) { $('main').innerHTML = h + '<div class="empty">За этот период данных нет</div>'; return; }
   var last = ds[ds.length - 1], inn = 0, out = 0; ds.forEach(function (d) { inn += d[2]; out += d[3]; });
+  var X = c.extra || null, est = !!(X && X.fact), fut = function (d) { return est && d > X.fact; }, q = function (v, e) { return e ? Math.round(v / 10) * 10 : v; }, ap = function (e) { return e ? '≈ ' : ''; }; // KUST-185: X.fact — последний день, где база взята из Tableau; дальше оценка
   var tr = function (n, tot, i, o) { return '<td class="n">' + n + '</td><td class="k">' + tot + '</td><td class="k">' + sg(i) + '</td><td class="k">' + sg(-o) + '</td><td class="k">' + sg(i - o) + '</td>'; };
-  $('main').innerHTML = h + '<div class="stats">' + exStat(exFmt(last[1]), 'подписок на ' + dm(last[0])) + exStat(sg(inn), 'приток за период') + exStat(sg(-out), 'отток за период') + exStat(sg(inn - out), 'чистый прирост') + '</div>' + '<div class="mch" id="mch"></div><div id="msrc"></div>' +
+  $('main').innerHTML = h + '<div class="stats">' + exStat(ap(fut(last[0])) + exFmt(q(last[1], fut(last[0]))), 'подписок на ' + dm(last[0]) + (fut(last[0]) ? ', оценка' : '')) + (X && X.net ? '' : exStat(ap(est) + sg(q(inn, est)), 'приток за период') + exStat(ap(est) + sg(-q(out, est)), 'отток за период')) + exStat(ap(fut(last[0])) + sg(q(inn - out, fut(last[0]))), 'чистый прирост') + '</div>' + '<div class="mch" id="mch"></div><div id="msrc"></div>' +
     '<div class="lst"><table><tr><th>Дата</th><th class="k">Всего</th><th class="k">Приток</th><th class="k">Отток</th><th class="k">Чистый</th></tr>' +
     '<tr class="tot">' + tr('Итого, ' + ds.length + ' дн.', '', inn, out) + '</tr>' +
-    ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('') + '</table></div>' +
-    '<div class="meta" style="margin-top:8px">Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.</div>';
-  monChart(ds, dm, sg, monPops(c, ds[0][0], last[0]));
+    ds.slice().reverse().map(function (d) { return '<tr>' + tr(dm(d[0]), ap(fut(d[0])) + exFmt(d[1]), d[2], d[3]) + '</tr>'; }).join('') + '</table></div>' +
+    '<div class="meta" style="margin-top:8px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' + (X.net ? '' : ' Приток = покупки в приложениях × коэффициент (' + esc(X.how) + '). Отток = приток минус изменение базы.') : 'Данные Tableau «КТ SA» по ' + dm(last[0]) + '. Обычно отстают на 1–2 дня.') + '</div>';
+  monChart(ds, dm, sg, monPops(c, ds[0][0], last[0]), X);
   if (c.chan) monSrc(c, ds, dm);
 }
 /** Popup кампании из плана, попавшие в период: [{ t: тайтл, a, b: 'ГГГГ-ММ-ДД' }] по старту. Один popup стоит в плане двух месяцев — берём раз. */
@@ -833,22 +838,24 @@ function monSrc(c, ds, dm) {
   sv.onpointerleave = function () { hv.style.display = 'none'; tip.style.display = 'none'; };
 }
 /** График: сверху линия «всего подписок» (своя шкала), снизу столбцы приток ↑ / отток ↓; общая ось дат, подсказка по дню. Под осью — полосы popup кампании. */
-function monChart(ds, dm, sg, pops) {
+function monChart(ds, dm, sg, pops, MX) {
   var box = $('mch'), n = ds.length, W = Math.max(280, box.clientWidth - 28), L = 46, R = 10, pw = W - L - R, st = pw / n;
   var A0 = 24, A1 = 124, B0 = 164, B1 = 324, H = 346; // верх и низ двух полей
   var ticks = monTicks;
   var mx = function (i) { return Math.max.apply(null, ds.map(function (d) { return d[i]; })); }, mn = Math.min.apply(null, ds.map(function (d) { return d[1]; }));
   var ta = ticks(mn, mx(1), 3), a0 = ta[0], a1 = ta[ta.length - 1], up = mx(2), dn = mx(3), tb = ticks(-dn, up, 4), b0 = tb[0], b1 = tb[tb.length - 1];
   var X = function (i) { return L + st * (i + .5); }, YA = function (v) { return A1 - (v - a0) / (a1 - a0 || 1) * (A1 - A0); }, YB = function (v) { return B1 - (v - b0) / (b1 - b0 || 1) * (B1 - B0); };
+  var est = !!(MX && MX.fact), fut = function (i) { return est && ds[i][0] > MX.fact; }, nf = est ? ds.filter(function (d) { return d[0] <= MX.fact; }).length : n; // nf — сколько дней с фактом базы
   var f = function (v) { return Math.round(v * 10) / 10; }, bw = Math.min(24, Math.max(2, st - 2)), z = YB(0), s = '';
-  s += '<text class="b" x="0" y="11">Всего подписок (шкала не с нуля)</text><text class="b" x="0" y="' + (B0 - 13) + '">Приток и отток за день</text>';
+  s += '<text class="b" x="0" y="11">Всего подписок (шкала не с нуля)</text><text class="b" x="0" y="' + (B0 - 13) + '">' + (MX && MX.net ? 'Чистое изменение базы за день' : 'Приток и отток за день') + '</text>';
   ta.forEach(function (v) { s += '<line class="g" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YA(v)) + '" y2="' + f(YA(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YA(v) + 4) + '" text-anchor="end">' + exFmt(v) + '</text>'; });
   tb.forEach(function (v) { s += '<line class="' + (v ? 'g' : 'z') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(YB(v)) + '" y2="' + f(YB(v)) + '"/><text x="' + (L - 6) + '" y="' + f(YB(v) + 4) + '" text-anchor="end">' + (v < 0 ? '−' : '') + exFmt(Math.abs(v)) + '</text>'; });
   var bar = function (c, i, v, y) { // скругление только у конца столбца
     var h = Math.abs(y - z), r = Math.min(4, bw / 2, h), x = X(i) - bw / 2, k = y < z ? 1 : -1; if (!v) return '';
-    return '<path class="' + c + '" d="M' + f(x) + ' ' + f(z) + 'V' + f(y + k * r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + bw - r) + 'Q' + f(x + bw) + ' ' + f(y) + ' ' + f(x + bw) + ' ' + f(y + k * r) + 'V' + f(z) + 'Z"/>'; };
+    return '<path class="' + c + (est ? ' est' + (fut(i) ? ' fut' : '') : '') + '" d="M' + f(x) + ' ' + f(z) + 'V' + f(y + k * r) + 'Q' + f(x) + ' ' + f(y) + ' ' + f(x + r) + ' ' + f(y) + 'H' + f(x + bw - r) + 'Q' + f(x + bw) + ' ' + f(y) + ' ' + f(x + bw) + ' ' + f(y + k * r) + 'V' + f(z) + 'Z"/>'; };
   ds.forEach(function (d, i) { s += bar('in', i, d[2], YB(d[2])) + bar('out', i, d[3], YB(-d[3])); });
-  s += '<path class="ln" d="' + ds.map(function (d, i) { return (i ? 'L' : 'M') + f(X(i)) + ' ' + f(YA(d[1])); }).join('') + '"/><circle class="pt" r="4" cx="' + f(X(n - 1)) + '" cy="' + f(YA(ds[n - 1][1])) + '"/>';
+  var ln = function (a, b, cl) { return b - a > 0 ? '<path class="ln' + cl + '" d="' + ds.slice(a, b).map(function (d, i) { return (i ? 'L' : 'M') + f(X(a + i)) + ' ' + f(YA(d[1])); }).join('') + '"/>' : ''; };
+  s += ln(0, nf, '') + (nf < n ? ln(Math.max(0, nf - 1), n, ' dash') : '') + '<circle class="pt" r="4" cx="' + f(X(n - 1)) + '" cy="' + f(YA(ds[n - 1][1])) + '"/>';
   var step = Math.max(1, Math.ceil(n / Math.floor(pw / 46))); // подписи дат — от последнего дня назад, без наложения
   for (var i = n - 1; i >= 0; i -= step) s += '<text x="' + f(X(i)) + '" y="' + (H - 4) + '" text-anchor="middle">' + dm(ds[i][0]).slice(0, 5) + '</text>';
   var C1 = B1, lanes = []; // полосы popup: в первую свободную строку
@@ -864,17 +871,50 @@ function monChart(ds, dm, sg, pops) {
     C1 = H + 26 + lanes.length * 24; H += 34 + lanes.length * 24;
   }
   s += '<g id="mhov" style="display:none"><line class="cx" y1="' + A0 + '" y2="' + C1 + '"/><circle class="pt" r="4"/></g>';
-  box.innerHTML = '<div class="meta" style="position:absolute;right:14px;top:' + (12 + B0 - 26) + 'px"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#2a78d6"></i> приток &nbsp; <i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#e34948"></i> отток</div>' +
+  box.innerHTML = '<div class="meta" style="position:absolute;right:14px;top:' + (12 + B0 - 26) + 'px"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#2a78d6"></i> приток &nbsp; <i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:#e34948"></i> отток' + (est ? ' &nbsp; пунктир — оценка' : '') + '</div>' +
     '<svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="Всего подписок, приток и отток по дням; цифры — в таблице ниже">' + s + '</svg><div class="mtip" id="mtip"></div>';
   var sv = box.querySelector('svg'), g = $('mhov'), tip = $('mtip');
   sv.onpointermove = sv.onpointerdown = function (e) {
     var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), d = ds[i], x = X(i);
     g.style.display = ''; g.firstChild.setAttribute('x1', x); g.firstChild.setAttribute('x2', x); g.lastChild.setAttribute('cx', x); g.lastChild.setAttribute('cy', YA(d[1]));
-    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + exFmt(d[1]) + '</b><br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>' +
+    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + (fut(i) ? '≈ ' : '') + exFmt(d[1]) + '</b><br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>' +
       pops.filter(function (p) { return p.a <= d[0] && d[0] <= p.b; }).map(function (p, j) { return (j ? ', ' : '<br>Popup: ') + esc(p.t); }).join('');
     tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > box.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
   };
   sv.onpointerleave = function () { g.style.display = 'none'; tip.style.display = 'none'; };
+}
+
+/* ── Спецпроекты (KUST-251, только внутренняя ссылка): тайтл сразу у многих операторов. Данные — лист «Спецпроекты: покупки» пульта, одни на все площадки ── */
+var PRJ = null, PRI = 0;
+function rProj() {
+  if (!PRJ) {
+    $('main').innerHTML = '<div class="loading">Загружаем спецпроекты…</div>';
+    gsr().withSuccessHandler(function (d) { PRJ = d; if (TAB === 'proj') render(); })
+      .withFailureHandler(function (e) { if (TAB === 'proj') $('main').innerHTML = '<div class="empty">Спецпроекты не прочитались: ' + esc(e.message) + '</div>'; }).pw_projects(P);
+    return;
+  }
+  var pr = PRJ[PRI] || PRJ[0]; if (!pr) { $('main').innerHTML = '<div class="empty">Спецпроектов пока нет</div>'; return; }
+  var dm = function (d) { return String(d).split('-').reverse().join('.').slice(0, 5); }, S = pr.sites, no = '<td class="k z">нет данных</td>';
+  var ord = ['Popup', 'Главный экран и запуск', 'ТВ-экран', 'Другие экраны', 'Баннеры', 'Карусель на главном', 'Карусель на экранах кинотеатра', 'Стрип', 'Подборки', 'Push и внешние ссылки', 'Другие диплинки', '«Похожие»', 'Поиск', 'Витрина без промо'];
+  var sub = [1, 2, 3, 5, 6, 7], get = function (x, n) { var r = x.rows.filter(function (y) { return y[0] === n; })[0]; return r ? r[2] : 0; };
+  var cell = function (v, t, c) { var a = t >= 10 && v ? v / t * .45 : 0; return '<td class="k' + (v ? '' : ' z') + '"' + (a ? ' style="background:rgba(42,120,214,' + a.toFixed(2) + ')"' : '') + '>' + exFmt(v) + '</td>'; };
+  var h = PRJ.length > 1 ? '<div class="bar">' + PRJ.map(function (x, i) { return '<button class="chip' + (x === pr ? ' on' : '') + '" onclick="PRI=' + i + ';render()">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '';
+  h += '<h3 style="margin:4px 0 2px">' + esc(pr.name) + '</h3><div class="meta" style="margin-bottom:12px">Покупки Амедиатеки с тайтла в приложениях, AppMetrica, ' + dm(pr.from) + '–' + dm(pr.to) + '. Операторы — рядом, без общего итога.</div>';
+  h += '<div class="lst prj"><table><tr><th>Что привело на карточку</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
+    ord.map(function (n, i) { var s2 = sub.indexOf(i) >= 0; return '<tr' + (s2 ? '' : ' class="g"') + '><td class="n' + (s2 ? ' s' : '') + '">' + n + '</td>' + S.map(function (x) { return cell(get(x, n), x.total); }).join('') + '</tr>'; }).join('') +
+    '<tr class="tot"><td class="n">Всего с тайтла</td>' + S.map(function (x) { return '<td class="k">' + exFmt(x.total) + '</td>'; }).join('') + '</tr>' +
+    '<tr><td class="n">Доля всех покупок Амедиатеки</td>' + S.map(function (x) { return x.total >= 10 ? '<td class="k">' + Math.round(100 * x.total / x.all) + '%</td>' : '<td class="k z">–</td>'; }).join('') + '</tr>' +
+    '<tr class="g"><td class="n">Приток на всех устройствах, оценка</td>' + S.map(function (x) { return x.est ? '<td class="k">≈ ' + exFmt(x.est >= 100 ? Math.round(x.est / 10) * 10 : x.est) + '</td>' : no; }).join('') + '</tr></table></div>' +
+    '<div class="meta" style="margin:8px 0 20px">Оценка — покупки в приложениях × коэффициент оператора, у ТВ+ — по фактическому притоку из Tableau. Popup занижен: у покупок с ТВ-экрана тайтл часто не виден. У QINO считаются события, людей меньше.</div>';
+  var dd = {}; S.forEach(function (x) { x.days.forEach(function (d) { dd[d[0]] = 1; }); });
+  h += '<h3 style="margin:4px 0 8px">По дням</h3><div class="lst prj"><table><tr><th>Дата</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
+    Object.keys(dd).sort().reverse().map(function (k) { return '<tr><td class="n">' + dm(k) + '</td>' + S.map(function (x) { var d = x.days.filter(function (y) { return y[0] === k; })[0]; return d ? '<td class="k' + (d[1] + d[2] + d[3] ? '' : ' z') + '" title="popup ' + d[1] + ', баннеры ' + d[2] + ', остальное ' + d[3] + '">' + exFmt(d[1] + d[2] + d[3]) + '</td>' : no; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  var seen = {}, T = S.filter(function (x) { if (!x.trk || seen[x.site]) return false; seen[x.site] = 1; return x.trk.rows.length; }), miss = S.filter(function (x) { return !x.trk; }).map(function (x) { return x.name; }), zero = S.filter(function (x) { return x.trk && !x.trk.rows.length; }).map(function (x) { return x.name; });
+  h += '<h3 style="margin:24px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? '<div class="lst prj"><table><tr><th>Площадка</th><th>Трекер</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
+    T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
+    '<div class="meta" style="margin-top:8px">Купили — люди, которые пришли по трекеру и потом оформили любую подписку в приложении.' + (zero.length ? ' Трекеров нет: ' + esc(zero.join(', ')) + '.' : '') + (miss.length ? ' Нет данных по трекерам: ' + esc(miss.join(', ')) + '.' : '') + '</div>' +
+    '<div class="meta" style="margin-top:12px">Обновлено ' + esc(pr.upd) + '</div>';
+  $('main').innerHTML = h;
 }
 
 /* ── Справка ── */
