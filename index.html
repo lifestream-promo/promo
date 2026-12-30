@@ -131,6 +131,19 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .mtip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 /* KUST-185: расчётные столбцы бледные, дни без факта Tableau — пунктиром; KUST-251: таблицы спецпроекта */
 .mch .est{fill-opacity:.45}.mch .in.est{stroke:#2a78d6}.mch .out.est{stroke:#e34948}.mch .fut{stroke-dasharray:3 2}.mch .ln.dash{stroke-dasharray:5 4}
+/* KUST-251: «Спецпроекты» — не страница площадки: своя нейтральная шапка вместо темы и логотипа оператора */
+.pjh{display:none}body.pj .pjh{display:block}body.pj .brand:not(.pjh),body.pj .logo,body.pj .who,body.pj .upd{display:none!important}
+body.pj{--navy:#1f3a5f;--navy2:#2c4f7c;--top:#1f3a5f;--topInk:#fff;--bg:#f4f6f9;--soft:#f0f3f8;--ink:#1c2430;--muted:#6b7686;--hl:#ffb547;--hlInk:#1c2430;--font:Inter,Arial,sans-serif}
+/* KUST-251: графики спецпроекта (веб 30x) */
+.pjb{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;position:relative}.pjl{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-bottom:12px}.pjl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.pjr{display:grid;grid-template-columns:minmax(84px,max-content) minmax(90px,1fr) 64px 56px 84px;gap:9px 12px;align-items:center;font-size:13px}.pjr .h{font-size:11px;color:var(--muted);text-align:right;line-height:1.25}.pjr b{text-align:right;font-variant-numeric:tabular-nums}.pjr em{font-style:normal;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.pjs{display:flex;gap:2px;height:22px}.pjs u{display:flex;align-items:center;justify-content:center;min-width:2px;font-size:11px;font-weight:600;color:#1c2430;text-decoration:none;border-radius:2px}.pjs u:last-child{border-radius:2px 4px 4px 2px}.pjs.few{font-size:12px;color:var(--muted);align-items:center}
+.pjg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:10px;margin-bottom:10px}.pjg .pjb{margin:0}.pjg h5{margin:0;font-size:13px}.pjg h5 span{font-weight:400;color:var(--muted)}
+.pjc{display:flex;align-items:flex-end;gap:6px;height:132px;margin-top:10px;border-bottom:1px solid #9aa5b3}.pjc>div{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}.pjc b{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.pjc u{display:block;width:100%;max-width:24px;flex:none}.pjc b+u{border-radius:4px 4px 0 0}
+.pjx{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}.pjx span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}.pjx.many span:last-child{display:flex;justify-content:flex-end}
+.pjk{display:grid;grid-template-columns:minmax(150px,1.5fr) repeat(3,minmax(70px,1fr));gap:9px 14px;align-items:center;font-size:12px}.pjk .h{font-size:11px;color:var(--muted)}.pjk .q{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.pjk .q u{display:block;height:12px;border-radius:0 4px 4px 0;background:#2a78d6;flex:none}.pjk .q.o u{background:#a9c6ec}.pjk small{display:block;color:var(--muted);font-size:11px}
+.pjd{margin:0 0 26px}.pjd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}.pjd[open] summary{margin-bottom:8px}
+@media(max-width:640px){.pjr{grid-template-columns:minmax(70px,max-content) minmax(60px,1fr) 44px;gap:9px 8px}.pjr .o2{display:none}.pjk{grid-template-columns:minmax(110px,1.4fr) repeat(3,minmax(44px,1fr));gap:9px 8px}}
 .prj td.s{padding-left:26px;color:var(--muted)}.prj td.z{color:var(--muted)}.prj tr.g td{font-weight:600}.prj td.w{white-space:normal;min-width:220px}
 </style>
 
@@ -139,6 +152,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 <header>
   <div class="top">
     <span id="logoSlot"></span><div class="brand">План промо · <span id="siteName"></span><small>Lifestream · баннеры, popup и push на вашей платформе</small></div>
+    <div class="brand pjh">Спецпроекты<small>Lifestream · промо сразу у нескольких операторов</small></div>
     <div class="sp"></div>
     <label class="who">Ваше имя <input id="who" maxlength="60" placeholder="для подписи комментариев"></label>
     <select class="site" id="site" style="display:none"></select>
@@ -199,6 +213,7 @@ function who(s) {
 }
 
 function load() {
+  if (window.GO === 'proj') prjLoad(); // прямая ссылка …/projects: не ждём план площадки
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
     $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; if (D.inner && window.GO) { TAB = window.GO; window.GO = ''; } nav(); render(); }) // 30w: адрес …/projects открывает «Спецпроекты»; 10a: маркетолог — план только списком
@@ -229,9 +244,20 @@ function startPin() {
   } catch (e) { alert('Браузер не дал сохранить стартовую страницу'); }
   nav();
 }
+/** Вход на «Спецпроекты» и выход: шапка, заголовок, адрес (…/projects) и список площадок — без текущего оператора. */
+var PJB = ['plan', ''];
+function prjHead() {
+  var pj = TAB === 'proj', was = document.body.classList.contains('pj'), s = $('site'), first = s.options[0];
+  if (!pj) PJB[0] = TAB;
+  if (pj === was) return;
+  document.body.classList.toggle('pj', pj);
+  if (pj) { PJB[1] = document.title; document.title = 'Спецпроекты'; } else document.title = PJB[1];
+  if (first && pj) { s.insertAdjacentHTML('afterbegin', '<option value="">Открыть площадку…</option>'); s.value = ''; } else if (first && !first.value) { s.removeChild(first); s.value = PS; }
+  if (window.CODE && location.hash.indexOf('/') > 0) history.replaceState(null, '', location.pathname + location.search + '#' + window.CODE + '/' + (pj ? 'projects' : PS));
+}
 function nav() {
-  var on = D.inner && startIs();
-  $('nav').innerHTML = tabs().map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('') +
+  var on = D.inner && startIs(); prjHead();
+  $('nav').innerHTML = (TAB === 'proj' ? '<button onclick="TAB=PJB[0];nav();render()">← ' + esc((SITES.filter(function (x) { return x.k === PS; })[0] || { name: 'План' }).name) + '</button><button class="on">Спецпроекты</button>' : tabs().map(function (x) { return '<button class="' + (x[0] === TAB ? 'on' : '') + '" onclick="TAB=\'' + x[0] + '\';nav();render()">' + x[1] + '</button>'; }).join('')) +
     (D.inner && startOk(TAB) ? '<button class="pin' + (on ? ' set' : '') + '" onclick="startPin()" title="' + (on ? 'Открывается по ссылке без оператора в конце. Нажмите, чтобы отменить' : 'Запомнить оператора и вкладку в этом браузере') + '">' +
       (on ? '★ Стартовая страница' : '☆ Сделать стартовой') + '</button>' : '');
 }
@@ -885,13 +911,16 @@ function monChart(ds, dm, sg, pops, MX) {
 }
 
 /* ── Спецпроекты (KUST-251, только внутренняя ссылка): тайтл сразу у многих операторов. Данные — лист «Спецпроекты: покупки» пульта, одни на все площадки ── */
-var PRJ = null, PRI = 0;
+var PRJ = null, PRI = 0, PRW = false, PRE = ''; // PRW — запрос уже идёт, PRE — текст ошибки
+function prjLoad() {
+  if (PRW) return; PRW = true;
+  var end = function () { PRW = false; if (D && TAB === 'proj') render(); };
+  gsr().withSuccessHandler(function (d) { PRJ = d; end(); }).withFailureHandler(function (e) { PRE = e.message || 'нет ответа'; PRW = false; if (D && TAB === 'proj') render(); }).pw_projects(P);
+}
 function rProj() {
   if (!PRJ) {
-    $('main').innerHTML = '<div class="loading">Загружаем спецпроекты…</div>';
-    gsr().withSuccessHandler(function (d) { PRJ = d; if (TAB === 'proj') render(); })
-      .withFailureHandler(function (e) { if (TAB === 'proj') $('main').innerHTML = '<div class="empty">Спецпроекты не прочитались: ' + esc(e.message) + '</div>'; }).pw_projects(P);
-    return;
+    if (PRE) { $('main').innerHTML = '<div class="empty">Спецпроекты не прочитались: ' + esc(PRE) + '</div>'; PRE = ''; return; } // ещё один заход на вкладку — новая попытка
+    $('main').innerHTML = '<div class="loading">Загружаем спецпроекты…</div>'; prjLoad(); return;
   }
   var pr = PRJ[PRI] || PRJ[0]; if (!pr) { $('main').innerHTML = '<div class="empty">Спецпроектов пока нет</div>'; return; }
   var dm = function (d) { return String(d).split('-').reverse().join('.').slice(0, 5); }, S = pr.sites, no = '<td class="k z">нет данных</td>';
@@ -900,21 +929,58 @@ function rProj() {
   var cell = function (v, t, c) { var a = t >= 10 && v ? v / t * .45 : 0; return '<td class="k' + (v ? '' : ' z') + '"' + (a ? ' style="background:rgba(42,120,214,' + a.toFixed(2) + ')"' : '') + '>' + exFmt(v) + '</td>'; };
   var h = PRJ.length > 1 ? '<div class="bar">' + PRJ.map(function (x, i) { return '<button class="chip' + (x === pr ? ' on' : '') + '" onclick="PRI=' + i + ';render()">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '';
   h += '<h3 style="margin:4px 0 2px">' + esc(pr.name) + '</h3><div class="meta" style="margin-bottom:12px">Покупки Амедиатеки с тайтла в приложениях, AppMetrica, ' + dm(pr.from) + '–' + dm(pr.to) + '. Операторы — рядом, без общего итога.</div>';
-  h += '<div class="lst prj"><table><tr><th>Что привело на карточку</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
+  h += prjMix(S, get) + '<details class="pjd"><summary>Таблица по инвентарю</summary><div class="lst prj"><table><tr><th>Что привело на карточку</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
     ord.map(function (n, i) { var s2 = sub.indexOf(i) >= 0; return '<tr' + (s2 ? '' : ' class="g"') + '><td class="n' + (s2 ? ' s' : '') + '">' + n + '</td>' + S.map(function (x) { return cell(get(x, n), x.total); }).join('') + '</tr>'; }).join('') +
     '<tr class="tot"><td class="n">Всего с тайтла</td>' + S.map(function (x) { return '<td class="k">' + exFmt(x.total) + '</td>'; }).join('') + '</tr>' +
     '<tr><td class="n">Доля всех покупок Амедиатеки</td>' + S.map(function (x) { return x.total >= 10 ? '<td class="k">' + Math.round(100 * x.total / x.all) + '%</td>' : '<td class="k z">–</td>'; }).join('') + '</tr>' +
-    '<tr class="g"><td class="n">Приток на всех устройствах, оценка</td>' + S.map(function (x) { return x.est ? '<td class="k">≈ ' + exFmt(x.est >= 100 ? Math.round(x.est / 10) * 10 : x.est) + '</td>' : no; }).join('') + '</tr></table></div>' +
-    '<div class="meta" style="margin:8px 0 20px">Оценка — покупки в приложениях × коэффициент оператора, у ТВ+ — по фактическому притоку из Tableau. Popup занижен: у покупок с ТВ-экрана тайтл часто не виден. У QINO считаются события, людей меньше.</div>';
+    '<tr class="g"><td class="n">Приток на всех устройствах, оценка</td>' + S.map(function (x) { return x.est ? '<td class="k">≈ ' + exFmt(x.est >= 100 ? Math.round(x.est / 10) * 10 : x.est) + '</td>' : no; }).join('') + '</tr></table></div></details>' +
+    '<div class="meta" style="margin:-16px 0 26px">Оценка — покупки в приложениях × коэффициент оператора, у ТВ+ — по фактическому притоку из Tableau. Popup занижен: у покупок с ТВ-экрана тайтл часто не виден. У QINO считаются события, людей меньше.</div>';
   var dd = {}; S.forEach(function (x) { x.days.forEach(function (d) { dd[d[0]] = 1; }); });
-  h += '<h3 style="margin:4px 0 8px">По дням</h3><div class="lst prj"><table><tr><th>Дата</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
-    Object.keys(dd).sort().reverse().map(function (k) { return '<tr><td class="n">' + dm(k) + '</td>' + S.map(function (x) { var d = x.days.filter(function (y) { return y[0] === k; })[0]; return d ? '<td class="k' + (d[1] + d[2] + d[3] ? '' : ' z') + '" title="popup ' + d[1] + ', баннеры ' + d[2] + ', остальное ' + d[3] + '">' + exFmt(d[1] + d[2] + d[3]) + '</td>' : no; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  h += '<h3 style="margin:4px 0 8px">По дням</h3>' + prjDays(S, Object.keys(dd).sort(), dm) + '<details class="pjd"><summary>Таблица по дням</summary><div class="lst prj"><table><tr><th>Дата</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
+    Object.keys(dd).sort().reverse().map(function (k) { return '<tr><td class="n">' + dm(k) + '</td>' + S.map(function (x) { var d = x.days.filter(function (y) { return y[0] === k; })[0]; return d ? '<td class="k' + (d[1] + d[2] + d[3] ? '' : ' z') + '" title="popup ' + d[1] + ', баннеры ' + d[2] + ', остальное ' + d[3] + '">' + exFmt(d[1] + d[2] + d[3]) + '</td>' : no; }).join('') + '</tr>'; }).join('') + '</table></div></details>';
   var seen = {}, T = S.filter(function (x) { if (!x.trk || seen[x.site]) return false; seen[x.site] = 1; return x.trk.rows.length; }), miss = S.filter(function (x) { return !x.trk; }).map(function (x) { return x.name; }), zero = S.filter(function (x) { return x.trk && !x.trk.rows.length; }).map(function (x) { return x.name; });
-  h += '<h3 style="margin:24px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? '<div class="lst prj"><table><tr><th>Площадка</th><th>Трекер</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
-    T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
+  h += '<h3 style="margin:4px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? prjTrk(T) + '<details class="pjd" style="margin-bottom:8px"><summary>Таблица по трекерам</summary><div class="lst prj"><table><tr><th>Площадка</th><th>Трекер</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
+    T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div></details>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
     '<div class="meta" style="margin-top:8px">Купили — люди, которые пришли по трекеру и потом оформили любую подписку в приложении.' + (zero.length ? ' Трекеров нет: ' + esc(zero.join(', ')) + '.' : '') + (miss.length ? ' Нет данных по трекерам: ' + esc(miss.join(', ')) + '.' : '') + '</div>' +
     '<div class="meta" style="margin-top:12px">Обновлено ' + esc(pr.upd) + '</div>';
   $('main').innerHTML = h;
+}
+
+/* Графики спецпроекта (KUST-251). Цвета источников — те же, что в промо-мониторе (MSC); «остальное» — серым. */
+var PJC = { p: '#f47230', b: '#00b894', c: '#f2a600', u: '#ee7fac', o: '#d5dbe4' };
+function prjLeg(a) { return '<div class="pjl">' + a.map(function (x) { return '<span><i style="background:' + x[0] + '"></i>' + x[1] + '</span>'; }).join('') + '</div>'; }
+/** Чем пришли: доли инвентаря у каждого оператора; меньше 10 покупок — словами, доли там случайны. */
+function prjMix(S, get) {
+  var G = [['p', 'Popup', ['Popup'], ['Главный экран и запуск', 'ТВ-экран', 'Другие экраны']], ['b', 'Баннеры', ['Баннеры'], ['Карусель на главном', 'Карусель на экранах кинотеатра', 'Стрип']], ['c', 'Подборки', ['Подборки'], []], ['u', 'Push и внешние ссылки', ['Push и внешние ссылки'], []], ['o', 'Остальное: другие диплинки, «Похожие», поиск, витрина', ['Другие диплинки', '«Похожие»', 'Поиск', 'Витрина без промо'], ['Другие диплинки', '«Похожие»', 'Поиск', 'Витрина без промо']]];
+  return '<div class="pjb">' + prjLeg(G.map(function (g) { return [PJC[g[0]], g[1]]; })) + '<div class="pjr"><span></span><span class="h" style="text-align:left">Чем пришли на карточку, доля покупок</span><span class="h">Покупки</span><span class="h o2">От всех покупок</span><span class="h o2">На всех устройствах, оценка</span>' +
+    S.map(function (x) {
+      var v = G.map(function (g) { return g[2].reduce(function (a, n) { return a + get(x, n); }, 0); }), T = v.reduce(function (a, b) { return a + b; }, 0), few = x.total < 10;
+      return '<span>' + esc(x.name) + '</span>' + (few ? '<div class="pjs few">' + (x.total ? 'мало для долей: ' + G.map(function (g, i) { return v[i] ? g[1].split(':')[0].toLowerCase() + ' ' + v[i] : ''; }).filter(String).join(', ') : 'покупок нет') + '</div>' :
+        '<div class="pjs">' + G.map(function (g, i) { var p = 100 * v[i] / T; return v[i] ? '<u style="flex:' + v[i] + ' 1 0;background:' + PJC[g[0]] + '" title="' + esc(g[1].split(':')[0] + ' — ' + exFmt(v[i]) + ' (' + (p < .5 ? '<1' : Math.round(p)) + '%)' + g[3].filter(function (n) { return get(x, n); }).map(function (n) { return '\n' + n + ': ' + exFmt(get(x, n)); }).join('')) + '">' + (p >= 9 ? Math.round(p) + '%' : '') + '</u>' : ''; }).join('') + '</div>') +
+        '<b>' + exFmt(x.total) + '</b><em class="o2">' + (few ? '–' : Math.round(100 * x.total / x.all) + '%') + '</em><em class="o2">' + (x.est ? '≈ ' + exFmt(x.est >= 100 ? Math.round(x.est / 10) * 10 : x.est) : 'нет данных') + '</em>';
+    }).join('') + '</div></div>';
+}
+/** По дням: у каждого оператора свой график и своя шкала — уровни несравнимы, сравниваем форму. */
+function prjDays(S, K, dm) {
+  var big = S.filter(function (x) { return x.total >= 10; }), few = S.filter(function (x) { return x.total < 10; }).map(function (x) { return x.name + ' (' + x.total + ')'; }), n = K.length;
+  if (!big.length) return '<div class="meta" style="margin-bottom:10px">Покупок пока мало для графиков.</div>';
+  return prjLeg([[PJC.p, 'Popup'], [PJC.b, 'Баннеры'], [PJC.o, 'Остальной инвентарь']]) + '<div class="pjg">' + big.map(function (x) {
+    var R = K.map(function (k) { return x.days.filter(function (y) { return y[0] === k; })[0] || null; }), t = R.map(function (r) { return r ? r[1] + r[2] + r[3] : 0; }), mx = Math.max.apply(null, t) || 1, at = t.indexOf(mx);
+    return '<div class="pjb"><h5>' + esc(x.name) + ' <span>· ' + exFmt(x.total) + '</span></h5><div class="pjc">' + R.map(function (r, i) {
+      var px = function (v) { return Math.max(v ? 2 : 0, Math.round(108 * v / mx)); };
+      return '<div title="' + dm(K[i]) + (r ? ' — ' + exFmt(t[i]) + '\nPopup: ' + exFmt(r[1]) + '\nБаннеры: ' + exFmt(r[2]) + '\nОстальное: ' + exFmt(r[3]) : ' — нет данных') + '">' + '<b>' + (n <= 8 || i === at || i === n - 1 ? (r ? exFmt(t[i]) : '–') : '') + '</b>' +
+        (r ? [[r[3], PJC.o], [r[2], PJC.b], [r[1], PJC.p]].map(function (z) { return z[0] ? '<u style="height:' + px(z[0]) + 'px;background:' + z[1] + '"></u>' : ''; }).join('') : '') + '</div>';
+    }).join('') + '</div><div class="pjx' + (n > 8 ? ' many' : '') + '">' + K.map(function (k, i) { return '<span>' + (n <= 8 || i === 0 || i === n - 1 || (n <= 16 ? i % 4 === 0 : i % 7 === 0) && i < n - 3 ? dm(k) : '') + '</span>'; }).join('') + '</div></div>';
+  }).join('') + '</div><div class="meta" style="margin:0 0 8px">Шкала у каждого оператора своя: сравнивайте форму, а не высоту.' + (few.length ? ' Меньше 10 покупок, без графика: ' + esc(few.join(', ')) + '.' : '') + '</div>';
+}
+/** Трекеры: клики, открытия и купившие — у каждой колонки своя шкала; сводные строки о старых фильмах бледнее. */
+function prjTrk(T) {
+  var R = []; T.forEach(function (x) { x.trk.rows.forEach(function (r) { R.push({ s: x.name, t: r[0], o: /^Старые/.test(r[0]), v: [r[2], r[4], r[5]] }); }); });
+  R = R.filter(function (r) { return !r.o; }).concat(R.filter(function (r) { return r.o; })); // сводные — вниз
+  var mx = [0, 1, 2].map(function (j) { return Math.max.apply(null, R.map(function (r) { return r.v[j]; })) || 1; });
+  return '<div class="pjb"><div class="pjk"><span></span><span class="h">Клики</span><span class="h">Открытия приложения</span><span class="h">Купили подписку</span>' + R.map(function (r) {
+    return '<span>' + esc(r.t) + '<small>' + esc(r.s) + '</small></span>' + r.v.map(function (v, j) { return '<span class="q' + (r.o ? ' o' : '') + '"><u style="width:calc((100% - 44px) * ' + (v / mx[j]).toFixed(3) + ')"></u>' + exFmt(v) + '</span>'; }).join('');
+  }).join('') + '</div></div>';
 }
 
 /* ── Справка ── */
