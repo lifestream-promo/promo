@@ -141,9 +141,10 @@ body.pj{--navy:#1f3a5f;--navy2:#2c4f7c;--top:#1f3a5f;--topInk:#fff;--bg:#f4f6f9;
 .pjg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:10px;margin-bottom:10px}.pjg .pjb{margin:0}.pjg h5{margin:0;font-size:13px}.pjg h5 span{font-weight:400;color:var(--muted)}
 .pjc{display:flex;align-items:flex-end;gap:6px;height:132px;margin-top:10px;border-bottom:1px solid #9aa5b3}.pjc>div{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}.pjc b{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.pjc u{display:block;width:100%;max-width:24px;flex:none}.pjc b+u{border-radius:4px 4px 0 0}
 .pjx{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}.pjx span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}.pjx.many span:last-child{display:flex;justify-content:flex-end}
-.pjk{display:grid;grid-template-columns:minmax(150px,1.5fr) repeat(3,minmax(70px,1fr));gap:9px 14px;align-items:center;font-size:12px}.pjk .h{font-size:11px;color:var(--muted)}.pjk .q{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.pjk .q u{display:block;height:12px;border-radius:0 4px 4px 0;background:#2a78d6;flex:none}.pjk .q.o u{background:#a9c6ec}.pjk small{display:block;color:var(--muted);font-size:11px}
+.pjm{font-size:14px;margin:0 0 10px;color:var(--muted)}.pjm b{color:var(--ink);font-variant-numeric:tabular-nums}.pjm span{margin-left:16px;white-space:nowrap}
+.pjk{display:grid;grid-template-columns:max-content minmax(150px,1.5fr) max-content repeat(3,minmax(70px,1fr));gap:9px 14px;align-items:center;font-size:12px}.pjk .h{font-size:11px;color:var(--muted)}.pjk .q{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.pjk .q u{display:block;height:12px;border-radius:0 4px 4px 0;background:#2a78d6;flex:none}.pjk .q.o u{background:#a9c6ec}.pjk small{display:block;color:var(--muted);font-size:11px}
 .pjd{margin:0 0 26px}.pjd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}.pjd[open] summary{margin-bottom:8px}
-@media(max-width:640px){.pjr{grid-template-columns:minmax(70px,max-content) minmax(60px,1fr) 44px;gap:9px 8px}.pjr .o2{display:none}.pjk{grid-template-columns:minmax(110px,1.4fr) repeat(3,minmax(44px,1fr));gap:9px 8px}}
+@media(max-width:640px){.pjr{grid-template-columns:minmax(70px,max-content) minmax(60px,1fr) 44px;gap:9px 8px}.pjr .o2{display:none}.pjk{grid-template-columns:62px minmax(0,1fr) 38px 64px 56px;gap:10px 8px}.pjk span{overflow-wrap:anywhere}.pjk .o2,.pjk .q u{display:none}.pjm span{display:inline-block;margin:0 14px 0 0}.pjm{line-height:1.6}}
 .prj td.s{padding-left:26px;color:var(--muted)}.prj td.z{color:var(--muted)}.prj tr.g td{font-weight:600}.prj td.w{white-space:normal;min-width:220px}
 </style>
 
@@ -808,11 +809,11 @@ function rMon() {
   if (c.chan) monSrc(c, ds, dm);
 }
 /** Popup кампании из плана, попавшие в период: [{ t: тайтл, a, b: 'ГГГГ-ММ-ДД' }] по старту. Один popup стоит в плане двух месяцев — берём раз. */
-function monPops(c, from, to) {
+function monPops(c, from, to, months) { // months — план другой площадки (спецпроекты)
   var out = [], own = {}, iso = function (d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
   if (!c.src) return out;
   var keys = c.src.split(',').map(function (x) { return x.trim(); }).filter(String); // варианты написания через запятую: «START, Старт»
-  D.months.forEach(function (m) { m.rows.forEach(function (r) {
+  (months || D.months).forEach(function (m) { m.rows.forEach(function (r) {
     var sr = String(r['Источник'] || '').toUpperCase(); if (!keys.some(function (k) { return sr.indexOf(k) >= 0; })) return;
     segs(r['Popup'], m).forEach(function (s) {
       if (s.a.getMonth() - m.m > 6) { s.a.setFullYear(s.a.getFullYear() - 1); s.b.setFullYear(s.b.getFullYear() - 1); } // декабрьский старт в плане января
@@ -928,8 +929,8 @@ function rProj() {
   var sub = [1, 2, 3, 5, 6, 7], get = function (x, n) { var r = x.rows.filter(function (y) { return y[0] === n; })[0]; return r ? r[2] : 0; };
   var cell = function (v, t, c) { var a = t >= 10 && v ? v / t * .45 : 0; return '<td class="k' + (v ? '' : ' z') + '"' + (a ? ' style="background:rgba(42,120,214,' + a.toFixed(2) + ')"' : '') + '>' + exFmt(v) + '</td>'; };
   var h = PRJ.length > 1 ? '<div class="bar">' + PRJ.map(function (x, i) { return '<button class="chip' + (x === pr ? ' on' : '') + '" onclick="PRI=' + i + ';render()">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '';
-  h += '<h3 style="margin:4px 0 2px">' + esc(pr.name) + '</h3><div class="meta" style="margin-bottom:12px">Покупки Амедиатеки с тайтла в приложениях, AppMetrica, ' + dm(pr.from) + '–' + dm(pr.to) + '. Операторы — рядом, без общего итога.</div>';
-  h += prjMix(S, get) + '<details class="pjd"><summary>Таблица по инвентарю</summary><div class="lst prj"><table><tr><th>Что привело на карточку</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
+  h += '<h3 style="margin:4px 0 12px;font-size:20px">' + esc(pr.name) + '</h3>';
+  h += '<div id="pmn"></div><h3 style="margin:4px 0 2px">Покупки с тайтла</h3><div class="meta" style="margin-bottom:10px">Покупки Амедиатеки в приложениях с карточки «' + esc(pr.name) + '», AppMetrica, ' + dm(pr.from) + '–' + dm(pr.to) + '. Операторы — рядом, без общего итога.</div>' + prjMix(S, get) + '<details class="pjd"><summary>Таблица по инвентарю</summary><div class="lst prj"><table><tr><th>Что привело на карточку</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
     ord.map(function (n, i) { var s2 = sub.indexOf(i) >= 0; return '<tr' + (s2 ? '' : ' class="g"') + '><td class="n' + (s2 ? ' s' : '') + '">' + n + '</td>' + S.map(function (x) { return cell(get(x, n), x.total); }).join('') + '</tr>'; }).join('') +
     '<tr class="tot"><td class="n">Всего с тайтла</td>' + S.map(function (x) { return '<td class="k">' + exFmt(x.total) + '</td>'; }).join('') + '</tr>' +
     '<tr><td class="n">Доля всех покупок Амедиатеки</td>' + S.map(function (x) { return x.total >= 10 ? '<td class="k">' + Math.round(100 * x.total / x.all) + '%</td>' : '<td class="k z">–</td>'; }).join('') + '</tr>' +
@@ -939,11 +940,31 @@ function rProj() {
   h += '<h3 style="margin:4px 0 8px">По дням</h3>' + prjDays(S, Object.keys(dd).sort(), dm) + '<details class="pjd"><summary>Таблица по дням</summary><div class="lst prj"><table><tr><th>Дата</th>' + S.map(function (x) { return '<th class="k">' + esc(x.name) + '</th>'; }).join('') + '</tr>' +
     Object.keys(dd).sort().reverse().map(function (k) { return '<tr><td class="n">' + dm(k) + '</td>' + S.map(function (x) { var d = x.days.filter(function (y) { return y[0] === k; })[0]; return d ? '<td class="k' + (d[1] + d[2] + d[3] ? '' : ' z') + '" title="popup ' + d[1] + ', баннеры ' + d[2] + ', остальное ' + d[3] + '">' + exFmt(d[1] + d[2] + d[3]) + '</td>' : no; }).join('') + '</tr>'; }).join('') + '</table></div></details>';
   var seen = {}, T = S.filter(function (x) { if (!x.trk || seen[x.site]) return false; seen[x.site] = 1; return x.trk.rows.length; }), miss = S.filter(function (x) { return !x.trk; }).map(function (x) { return x.name; }), zero = S.filter(function (x) { return x.trk && !x.trk.rows.length; }).map(function (x) { return x.name; });
-  h += '<h3 style="margin:4px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? prjTrk(T) + '<details class="pjd" style="margin-bottom:8px"><summary>Таблица по трекерам</summary><div class="lst prj"><table><tr><th>Площадка</th><th>Трекер</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
-    T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div></details>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
-    '<div class="meta" style="margin-top:8px">Купили — люди, которые пришли по трекеру и потом оформили любую подписку в приложении.' + (zero.length ? ' Трекеров нет: ' + esc(zero.join(', ')) + '.' : '') + (miss.length ? ' Нет данных по трекерам: ' + esc(miss.join(', ')) + '.' : '') + '</div>' +
+  h += '<h3 style="margin:4px 0 8px">Трекеры AppMetrica</h3>' + (T.length ? prjTrk(T) + '<details class="pjd" style="margin-bottom:8px"><summary>Таблица по трекерам</summary><div class="lst prj"><table><tr><th>Оператор</th><th>Трекер</th><th>Создан</th><th>Вид</th><th class="k">Клики</th><th class="k">Установки</th><th class="k">Открытия</th><th class="k">Купили подписку</th><th class="k">Из них Амедиатеку</th></tr>' +
+    T.map(function (x) { return x.trk.rows.map(function (r) { return '<tr><td class="n">' + esc(x.name.replace(/ (Сайма|Нур)$/, '')) + '</td><td class="w">' + esc(r[0]) + '</td><td>' + prjMade(r[7]) + '</td><td>' + esc(r[1]) + '</td>' + r.slice(2, 7).map(function (v) { return '<td class="k' + (v ? '' : ' z') + '">' + exFmt(v) + '</td>'; }).join('') + '</tr>'; }).join(''); }).join('') + '</table></div></details>' : '<div class="empty">Трекеров с этим тайтлом нет</div>') +
+    '<div class="meta" style="margin-top:8px">Купили — люди, которые пришли по трекеру и потом оформили любую подписку в приложении. Дата создания определена по номеру трекера: отдельно AppMetrica её не отдаёт.' + (zero.length ? ' Трекеров нет: ' + esc(zero.join(', ')) + '.' : '') + (miss.length ? ' Нет данных по трекерам: ' + esc(miss.join(', ')) + '.' : '') + '</div>' +
     '<div class="meta" style="margin-top:12px">Обновлено ' + esc(pr.upd) + '</div>';
-  $('main').innerHTML = h;
+  $('main').innerHTML = h; prjMon();
+}
+/** Наверху — подписки оператора: тот же график, что в «Промо-мониторе», с переключением операторов. Popup под графиком — из плана площадки: догружаем при первом выборе (PMO). */
+var PMI = 0, PMP = 'from', PMO = {};
+function prjMon() {
+  var box = $('pmn'), pr = PRJ && (PRJ[PRI] || PRJ[0]); if (!box || !pr) return;
+  var S = pr.sites.filter(function (x) { return x.mon && x.mon.offers.some(function (o) { return o.days.length; }); }), x = S[PMI] || S[0]; if (!x) { box.innerHTML = ''; return; }
+  var c = x.mon, dm = function (d) { return d.split('-').reverse().join('.'); }, sg = function (n) { return (n > 0 ? '+' : n < 0 ? '−' : '') + exFmt(Math.abs(n)); };
+  if (!c.from && PMP === 'from') PMP = '30';
+  var chip = function (on, js, t) { return '<button class="chip' + (on ? ' on' : '') + '" onclick="' + js + ';prjMon()">' + esc(t) + '</button>'; };
+  var all = monDays(c, 'all'), ds = PMP === 'from' ? all.filter(function (d) { return d[0] >= c.from; }) : all.slice(-PMP);
+  var h = '<h3 style="margin:4px 0 8px">Подписки Амедиатеки у оператора</h3><div class="bar">' + S.map(function (y, i) { return chip(y === x, 'PMI=' + i, y.name); }).join('') + '<span class="sp2"></span>' +
+    (c.from ? chip(PMP === 'from', "PMP=\'from\'", 'с ' + dm(c.from).slice(0, 5)) : '') + ['7', '14', '30'].map(function (n) { return chip(PMP === n, "PMP=\'" + n + "\'", n + ' дней'); }).join('') + '</div>';
+  if (!ds.length) { box.innerHTML = h + '<div class="empty">За этот период данных нет</div>'; return; }
+  var X = c.extra || null, last = ds[ds.length - 1], est = !!(X && X.fact), fut = est && last[0] > X.fact, net = X && X.net, inn = 0, out = 0; ds.forEach(function (d) { inn += d[2]; out += d[3]; });
+  var q = function (v, e) { return e ? Math.round(v / 10) * 10 : v; }, ap = function (e) { return e ? '≈ ' : ''; };
+  box.innerHTML = h + '<div class="pjm"><b>' + ap(fut) + exFmt(q(last[1], fut)) + '</b> подписок на ' + dm(last[0]) + (net ? '' : ' <span>приток <b>' + ap(est) + sg(q(inn, est)) + '</b></span> <span>отток <b>' + ap(est) + sg(-q(out, est)) + '</b></span>') + ' <span>чистый прирост <b>' + ap(fut) + sg(q(inn - out, fut)) + '</b></span></div>' +
+    '<div class="mch" id="mch" style="margin-bottom:6px"></div><div class="meta" style="margin:0 0 26px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' : 'Данные Tableau по ' + dm(last[0]) + '.') + ' Подробнее — вкладка «Промо-монитор» на странице оператора.</div>';
+  var mo = x.site === PS ? D.months : PMO[x.site];
+  monChart(ds, dm, sg, mo && mo !== 'wait' ? monPops(c, ds[0][0], last[0], mo) : [], X);
+  if (!mo) { PMO[x.site] = 'wait'; gsr().withSuccessHandler(function (d) { PMO[x.site] = d.months || []; if (TAB === 'proj') prjMon(); }).withFailureHandler(function () { PMO[x.site] = []; }).pw_data(x.site + ':' + PK); }
 }
 
 /* Графики спецпроекта (KUST-251). Цвета источников — те же, что в промо-мониторе (MSC); «остальное» — серым. */
@@ -955,7 +976,7 @@ function prjMix(S, get) {
   return '<div class="pjb">' + prjLeg(G.map(function (g) { return [PJC[g[0]], g[1]]; })) + '<div class="pjr"><span></span><span class="h" style="text-align:left">Чем пришли на карточку, доля покупок</span><span class="h">Покупки</span><span class="h o2">От всех покупок</span><span class="h o2">На всех устройствах, оценка</span>' +
     S.map(function (x) {
       var v = G.map(function (g) { return g[2].reduce(function (a, n) { return a + get(x, n); }, 0); }), T = v.reduce(function (a, b) { return a + b; }, 0), few = x.total < 10;
-      return '<span>' + esc(x.name) + '</span>' + (few ? '<div class="pjs few">' + (x.total ? 'мало для долей: ' + G.map(function (g, i) { return v[i] ? g[1].split(':')[0].toLowerCase() + ' ' + v[i] : ''; }).filter(String).join(', ') : 'покупок нет') + '</div>' :
+      return '<span>' + esc(x.name) + '</span>' + (few ? '<div class="pjs few">' + (x.total ? G.map(function (g, i) { return v[i] ? g[1].split(':')[0] + ' — ' + v[i] : ''; }).filter(String).join(', ') + '. Доли не считаем: меньше 10 покупок' : 'покупок нет') + '</div>' :
         '<div class="pjs">' + G.map(function (g, i) { var p = 100 * v[i] / T; return v[i] ? '<u style="flex:' + v[i] + ' 1 0;background:' + PJC[g[0]] + '" title="' + esc(g[1].split(':')[0] + ' — ' + exFmt(v[i]) + ' (' + (p < .5 ? '<1' : Math.round(p)) + '%)' + g[3].filter(function (n) { return get(x, n); }).map(function (n) { return '\n' + n + ': ' + exFmt(get(x, n)); }).join('')) + '">' + (p >= 9 ? Math.round(p) + '%' : '') + '</u>' : ''; }).join('') + '</div>') +
         '<b>' + exFmt(x.total) + '</b><em class="o2">' + (few ? '–' : Math.round(100 * x.total / x.all) + '%') + '</em><em class="o2">' + (x.est ? '≈ ' + exFmt(x.est >= 100 ? Math.round(x.est / 10) * 10 : x.est) : 'нет данных') + '</em>';
     }).join('') + '</div></div>';
@@ -973,13 +994,15 @@ function prjDays(S, K, dm) {
     }).join('') + '</div><div class="pjx' + (n > 8 ? ' many' : '') + '">' + K.map(function (k, i) { return '<span>' + (n <= 8 || i === 0 || i === n - 1 || (n <= 16 ? i % 4 === 0 : i % 7 === 0) && i < n - 3 ? dm(k) : '') + '</span>'; }).join('') + '</div></div>';
   }).join('') + '</div><div class="meta" style="margin:0 0 8px">Шкала у каждого оператора своя: сравнивайте форму, а не высоту.' + (few.length ? ' Меньше 10 покупок, без графика: ' + esc(few.join(', ')) + '.' : '') + '</div>';
 }
+/** Дата создания трекера: «ГГГГ-ММ-ДД» или «от/до» у сводной строки; год — только прошлый. */
+function prjMade(s) { var y = String(new Date().getFullYear()); return s ? s.split('/').map(function (d) { var p = d.split('-'); return p[2] + '.' + p[1] + (p[0] === y ? '' : '.' + p[0].slice(2)); }).join(' – ') : '–'; }
 /** Трекеры: клики, открытия и купившие — у каждой колонки своя шкала; сводные строки о старых фильмах бледнее. */
 function prjTrk(T) {
-  var R = []; T.forEach(function (x) { x.trk.rows.forEach(function (r) { R.push({ s: x.name, t: r[0], o: /^Старые/.test(r[0]), v: [r[2], r[4], r[5]] }); }); });
+  var R = []; T.forEach(function (x) { x.trk.rows.forEach(function (r) { R.push({ s: x.name.replace(/ (Сайма|Нур)$/, ''), t: r[0], d: prjMade(r[7]), o: /^Старые/.test(r[0]), v: [r[2], r[4], r[5]] }); }); });
   R = R.filter(function (r) { return !r.o; }).concat(R.filter(function (r) { return r.o; })); // сводные — вниз
   var mx = [0, 1, 2].map(function (j) { return Math.max.apply(null, R.map(function (r) { return r.v[j]; })) || 1; });
-  return '<div class="pjb"><div class="pjk"><span></span><span class="h">Клики</span><span class="h">Открытия приложения</span><span class="h">Купили подписку</span>' + R.map(function (r) {
-    return '<span>' + esc(r.t) + '<small>' + esc(r.s) + '</small></span>' + r.v.map(function (v, j) { return '<span class="q' + (r.o ? ' o' : '') + '"><u style="width:calc((100% - 44px) * ' + (v / mx[j]).toFixed(3) + ')"></u>' + exFmt(v) + '</span>'; }).join('');
+  return '<div class="pjb"><div class="pjk"><span class="h">Оператор</span><span class="h">Трекер</span><span class="h o2">Создан</span><span class="h">Клики</span><span class="h">Открытия</span><span class="h">Купили подписку</span>' + R.map(function (r) {
+    return '<b>' + esc(r.s) + '</b><span>' + esc(r.t) + '</span><span class="o2">' + r.d + '</span>' + r.v.map(function (v, j) { return '<span class="q' + (r.o ? ' o' : '') + '"><u style="width:calc((100% - 44px) * ' + (v / mx[j]).toFixed(3) + ')"></u>' + exFmt(v) + '</span>'; }).join('');
   }).join('') + '</div></div>';
 }
 
