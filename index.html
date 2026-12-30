@@ -185,7 +185,7 @@ function boot() {
   if (SITES.length > 1) {
     var s = $('site'); s.style.display = '';
     s.innerHTML = SITES.map(function (x) { return '<option value="' + x.k + '"' + (x.k === PS ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
-    s.onchange = function () { gsr().withSuccessHandler(function (u) { var h = CODE + '/' + s.value; if (location.search) location.href = location.pathname + '#' + h; else { location.hash = h; location.reload(); } }).pw_url(); };
+    s.onchange = function () { gsr().withSuccessHandler(function (u) { var h = CODE + '/' + s.value + (TAB === 'mon' ? '/monitor' : ''); if (location.search) location.href = location.pathname + '#' + h; else { location.hash = h; location.reload(); } }).pw_url(); };
   }
   try { $('who').value = localStorage.getItem('pw_who') || ''; } catch (e) {}
   $('who').onchange = function () { try { localStorage.setItem('pw_who', this.value.trim()); } catch (e) {} };
@@ -195,6 +195,7 @@ function boot() {
   var q = new URLSearchParams(location.search), h = decodeURIComponent(location.hash.slice(1)).split('/');
   var s0 = q.get('s') || h[1] || '', k0 = q.get('k') || h[0] || '';
   if (s0 === 'projects') { s0 = ''; window.GO = 'proj'; } // KUST-251: …/#код/projects — «Спецпроекты», площадка любая
+  else if (h[2] === 'monitor') window.GO = 'mon'; // …/#код/площадка/monitor — «Промо-монитор» оператора
   if (k0 && !s0 && startGet().c === k0) s0 = startGet().s || ''; // 27a: стартовая страница — оператор, если в ссылке его нет
   if (!k0) { document.body.innerHTML = '<div style="font:18px Arial;padding:48px 32px;color:#1f3a5f;max-width:600px;line-height:1.5">Привет! Чтобы открыть вашу партнёрскую страницу, ' +
     'введите полную ссылку. Если потеряли — обратитесь к коллегам из Лайфстрим.</div>'; document.title = 'План промо'; return; }
@@ -217,7 +218,7 @@ function load() {
   if (window.GO === 'proj') prjLoad(); // прямая ссылка …/projects: не ждём план площадки
   gsr().withSuccessHandler(function (d) { D = d; var now = new Date();
     MI = Math.max(0, D.months.findIndex(function (m) { return m.y === now.getFullYear() && m.m === now.getMonth(); }));
-    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; if (D.inner && window.GO) { TAB = window.GO; window.GO = ''; } nav(); render(); }) // 30w: адрес …/projects открывает «Спецпроекты»; 10a: маркетолог — план только списком
+    $('upd').textContent = D.updated ? 'обновлено ' + D.updated : ''; if (D.ro && !D.push && !D.props && !D.mkt) $('who').parentNode.style.display = 'none'; if (D.mkt || D.inner) VIEW = 'list'; if (D.inner && startOk(startGet().t)) TAB = startGet().t; if (D.inner && window.GO) { TAB = startOk(window.GO) ? window.GO : 'plan'; window.GO = ''; } nav(); render(); }) // 30w: адрес …/projects открывает «Спецпроекты»; 10a: маркетолог — план только списком
   .withFailureHandler(function (e) { $('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }).pw_data(P);
 }
 function tabs() {
@@ -250,11 +251,11 @@ var PJB = ['plan', ''];
 function prjHead() {
   var pj = TAB === 'proj', was = document.body.classList.contains('pj'), s = $('site'), first = s.options[0];
   if (!pj) PJB[0] = TAB;
+  if (window.CODE && location.hash.indexOf('/') > 0) history.replaceState(null, '', location.pathname + location.search + '#' + window.CODE + '/' + (pj ? 'projects' : PS + (TAB === 'mon' && D.inner ? '/monitor' : ''))); // адрес из строки браузера можно сразу отправить коллеге
   if (pj === was) return;
   document.body.classList.toggle('pj', pj);
   if (pj) { PJB[1] = document.title; document.title = 'Спецпроекты'; } else document.title = PJB[1];
   if (first && pj) { s.insertAdjacentHTML('afterbegin', '<option value="">Открыть площадку…</option>'); s.value = ''; } else if (first && !first.value) { s.removeChild(first); s.value = PS; }
-  if (window.CODE && location.hash.indexOf('/') > 0) history.replaceState(null, '', location.pathname + location.search + '#' + window.CODE + '/' + (pj ? 'projects' : PS));
 }
 function nav() {
   var on = D.inner && startIs(); prjHead();
@@ -1025,7 +1026,7 @@ function rHelp() {
     '<p><b>Календарь</b> — те же форматы по дням месяца. <b>Витрина сегодня</b> — что фактически стоит на главном экране.</p>' +
     (D.push && D.pushRo ? '<p><b>Push</b> — тексты push, которые отправляем мы: запланированные и отправленные с начала месяца. Есть вопрос или правка к тексту — оставьте комментарий под карточкой.</p>' : '') + (D.push && !D.pushRo ? '<p><b>Push к отправке</b> — готовые тексты и диплинки; кампанию в AppMetrica называйте как в карточке, после отправки отметьте «Отправлено».</p>' : '') +
     (D.props ? '<p><b>Предложить тайтл</b> — форма и список ваших предложений со статусами.</p>' : '') +
-    (D.inner ? '<p><b>Стартовая страница</b> — откройте нужного оператора и вкладку и нажмите «☆ Сделать стартовой» справа в строке вкладок. Дальше внутренняя ссылка без оператора в конце сразу открывает их. Ссылка с оператором (…/kt) открывает его. Запоминается в этом браузере.</p>' : '') +
+    (D.inner ? '<p><b>Стартовая страница</b> — откройте нужного оператора и вкладку и нажмите «☆ Сделать стартовой» справа в строке вкладок. Дальше внутренняя ссылка без оператора в конце сразу открывает их. Ссылка с оператором (…/kt) открывает его. Запоминается в этом браузере.</p><p><b>Прямые ссылки</b> — откройте нужную вкладку и скопируйте адрес из строки браузера: …/kt/monitor — «Промо-монитор» оператора, …/projects — «Спецпроекты». Внутренняя ссылка открывает всех операторов, партнёрам её не отправляйте.</p>' : '') +
     '<p class="meta">Показано только запланированное. Данные обновляются несколько раз в день (время — справа вверху).</p></div></div>';
 }
 function rHelpMkt() { // 10a
