@@ -126,7 +126,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .mch{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px 8px;margin-bottom:16px;position:relative}.mch svg{display:block;width:100%;touch-action:pan-y}
 .mch text{font:11px var(--font);fill:var(--muted)}.mch text.b{font-weight:600;fill:var(--ink)}.mch .g{stroke:#e6eaf0;stroke-width:1}.mch .z{stroke:#9aa5b3;stroke-width:1}.mch .in{fill:#2a78d6}.mch .out{fill:#e34948}
 .mch .ln{fill:none;stroke:var(--navy);stroke-width:2;stroke-linejoin:round}.mch .pt{fill:var(--navy);stroke:#fff;stroke-width:2}.mch .pp{fill:var(--soft)}.mch text.pt1{fill:var(--ink);font-weight:500}.mch .cx{stroke:#9aa5b3;stroke-width:1;stroke-dasharray:3 3}
-.mtip{position:absolute;top:0;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:12px;line-height:1.5;pointer-events:none;white-space:nowrap;display:none;color:var(--ink)}
+.mtip{position:absolute;top:0;left:0;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12);padding:8px 10px;font-size:12px;line-height:1.5;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(320px,calc(100% - 8px));display:none;color:var(--ink)}
 .msh{display:grid;grid-template-columns:max-content minmax(60px,420px) max-content max-content;gap:5px 10px;align-items:center;font-size:12px;margin:4px 0 14px}.msh i{height:12px;background:#f3f5f8;border-radius:3px;overflow:hidden}.msh u{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0}.msh b{text-align:right}.msh em{font-style:normal;color:var(--muted);text-align:right}
 .mtip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 /* KUST-185: расчётные столбцы бледные, дни без факта Tableau — пунктиром; KUST-251: таблицы спецпроекта */
@@ -141,7 +141,7 @@ body.pj{--navy:#1f3a5f;--navy2:#2c4f7c;--top:#1f3a5f;--topInk:#fff;--bg:#f4f6f9;
 .pjs{display:flex;gap:2px;height:22px}.pjs u{display:flex;align-items:center;justify-content:center;min-width:2px;font-size:11px;font-weight:600;color:#1c2430;text-decoration:none;border-radius:2px}.pjs u:last-child{border-radius:2px 4px 4px 2px}.pjs.few{font-size:12px;color:var(--muted);align-items:center}
 .pjg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,215px),1fr));gap:10px;margin-bottom:10px}.pjg .pjb{margin:0}.pjg h5{margin:0;font-size:13px}.pjg h5 span{font-weight:400;color:var(--muted)}
 .pjc{display:flex;align-items:flex-end;gap:6px;height:132px;margin-top:10px;border-bottom:1px solid #9aa5b3}.pjc>div{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}.pjc b{font-size:11px;font-weight:600;font-variant-numeric:tabular-nums}.pjc u{display:block;width:100%;max-width:24px;flex:none}.pjc b+u{border-radius:4px 4px 0 0}
-.pjx{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}.pjx span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap}.pjx.many span:last-child{display:flex;justify-content:flex-end}
+.pjx{display:flex;gap:6px;font-size:11px;color:var(--muted);margin-top:4px}.pjx span{flex:1 1 0;min-width:0;display:flex;justify-content:center;white-space:nowrap}
 .pjm{font-size:14px;margin:0 0 10px;color:var(--muted)}.pjm b{color:var(--ink);font-variant-numeric:tabular-nums}.pjm span{margin-left:16px;white-space:nowrap}
 .pjk{display:grid;grid-template-columns:max-content minmax(150px,1.5fr) max-content repeat(3,minmax(70px,1fr));gap:9px 14px;align-items:center;font-size:12px}.pjk .h{font-size:11px;color:var(--muted)}.pjk .q{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.pjk .q u{display:block;height:12px;border-radius:0 4px 4px 0;background:#2a78d6;flex:none}.pjk .q.o u{background:#a9c6ec}.pjk small{display:block;color:var(--muted);font-size:11px}
 .prj tr.pjn td{border-top:2px solid var(--line)}.pjd{margin:0 0 26px}.pjd summary{cursor:pointer;color:var(--muted);font-size:13px;padding:4px 0}.pjd[open] summary{margin-bottom:8px}
@@ -839,6 +839,11 @@ function monPops(c, from, to, months) { // months — план другой пл
   }); });
   return out.sort(function (x, y) { return x.a < y.a ? -1 : x.a > y.a ? 1 : 0; });
 }
+/** Подсказка графика у точки px: справа, не влезла — слева; на узком экране прижимаем к краю, за карточку не выходит (02b). */
+function monTip(tip, box, px, top) {
+  tip.style.display = 'block'; var w = box.clientWidth, tw = tip.offsetWidth, x = px + 12 + tw > w - 4 ? px - 12 - tw : px + 12;
+  tip.style.left = Math.max(4, Math.min(x, w - tw - 4)) + 'px'; tip.style.top = top + 'px';
+}
 /** Круглые деления шкалы, накрывающие lo…hi. */
 function monTicks(lo, hi, k) {
   var v = Math.max(1, (hi - lo) / k), p = Math.pow(10, Math.floor(Math.log(v) / Math.LN10)), q = v / p, s = (q <= 1 ? 1 : q <= 2 ? 2 : q <= 5 ? 5 : 10) * p, t = [];
@@ -880,7 +885,7 @@ function monSrc(c, ds, dm) {
     var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), r = rows[i], x = X(i);
     hv.style.display = ''; hv.setAttribute('x1', x); hv.setAttribute('x2', x);
     tip.innerHTML = '<b>' + dm(r.d) + '</b> · приток <b>' + exFmt(r.inn) + '</b>' + (r.v ? names.map(function (t, j) { return '<br><i style="background:' + MSC[j % MSC.length] + '"></i>' + esc(t) + ': <b>' + exFmt(r.v[j]) + '</b>'; }).join('') + '<br><i style="background:' + MSU + '"></i>Неизвестен: <b>' + exFmt(r.un) + '</b>' : '<br>источники не загружены');
-    tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > el.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = (sv.offsetTop || 40) + 'px';
+    monTip(tip, el, 14 + x * b.width / W, sv.offsetTop || 40);
   };
   sv.onpointerleave = function () { hv.style.display = 'none'; tip.style.display = 'none'; };
 }
@@ -934,7 +939,7 @@ function monChart(ds, dm, sg, pops, MX) {
     g.style.display = ''; g.firstChild.setAttribute('x1', x); g.firstChild.setAttribute('x2', x); g.lastChild.setAttribute('cx', x); g.lastChild.setAttribute('cy', YA(d[1]));
     tip.innerHTML = '<b>' + dm(d[0]) + '</b><br>Всего: <b>' + (fut(i) ? '≈ ' : '') + exFmt(d[1]) + '</b>' + (WK ? '<br>За день: <b>' + (sg(d[2] - d[3]) || '0') + '</b>' + WK.filter(function (w) { return w.a <= i && i <= w.b; }).map(function (w) { return w.ok ? '<br>За неделю ' + dm(ds[w.a][0]).slice(0, 5) + ' – ' + dm(ds[w.b][0]).slice(0, 5) + ':<br><i style="background:#2a78d6"></i>приток <b>≈ ' + sg(Math.round(w.inn / 10) * 10) + '</b><br><i style="background:#e34948"></i>отток <b>≈ ' + sg(-Math.round(w.out / 10) * 10) + '</b>' : '<br>Приток и отток — когда неделя закроется'; }).join('') : '<br><i style="background:#2a78d6"></i>Приток: <b>' + sg(d[2]) + '</b><br><i style="background:#e34948"></i>Отток: <b>' + sg(-d[3]) + '</b><br>Чистый: <b>' + sg(d[2] - d[3]) + '</b>') +
       pops.filter(function (p) { return p.a <= d[0] && d[0] <= p.b; }).map(function (p, j) { return (j ? ', ' : '<br>Popup: ') + esc(p.t); }).join('');
-    tip.style.display = 'block'; var px = 14 + x * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > box.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
+    monTip(tip, box, 14 + x * b.width / W, 30);
   };
   sv.onpointerleave = function () { g.style.display = 'none'; tip.style.display = 'none'; };
 }
@@ -1043,7 +1048,7 @@ function prjView(x, pr) {
     var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), d = ds[i], x0 = X(i), ap = d[3] ? '≈ ' : '';
     g.style.display = ''; g.firstChild.setAttribute('x1', x0); g.firstChild.setAttribute('x2', x0); g.lastChild.setAttribute('cx', x0); g.lastChild.setAttribute('cy', YB(sh(d)));
     tip.innerHTML = '<b>' + dm(d[0]) + '</b><br><i style="background:#6a4ce2"></i>Смотрели: <b>' + exFmt(d[1]) + '</b><br><i style="background:var(--navy)"></i>Доля: <b>' + ap + fp(sh(d)) + '</b><br>Доступна: <b>' + ap + exFmt(d[3] ? Math.round(d[2] / 10) * 10 : d[2]) + '</b>';
-    tip.style.display = 'block'; var px = 14 + x0 * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > bx.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
+    monTip(tip, bx, 14 + x0 * b.width / W, 30);
   };
   sv.onpointerleave = function () { g.style.display = 'none'; tip.style.display = 'none'; };
 }
@@ -1072,7 +1077,7 @@ function prjDays(S, K, dm) {
       var px = function (v) { return Math.max(v ? 2 : 0, Math.round(108 * v / mx)); };
       return '<div title="' + dm(K[i]) + (r ? ' — ' + exFmt(t[i]) + '\nPopup: ' + exFmt(r[1]) + '\nБаннеры: ' + exFmt(r[2]) + '\nОстальное: ' + exFmt(r[3]) : ' — нет данных') + '">' + '<b>' + (n <= 8 || i === at || i === n - 1 ? (r ? exFmt(t[i]) : '–') : '') + '</b>' +
         (r ? [[r[3], PJC.o], [r[2], PJC.b], [r[1], PJC.p]].map(function (z) { return z[0] ? '<u style="height:' + px(z[0]) + 'px;background:' + z[1] + '"></u>' : ''; }).join('') : '') + '</div>';
-    }).join('') + '</div><div class="pjx' + (n > 8 ? ' many' : '') + '">' + K.map(function (k, i) { return '<span>' + (n <= 8 || i === 0 || i === n - 1 || (n <= 16 ? i % 4 === 0 : i % 7 === 0) && i < n - 3 ? dm(k) : '') + '</span>'; }).join('') + '</div></div>';
+    }).join('') + '</div><div class="pjx">' + K.map(function (k, i) { return '<span>' + ((n - 1 - i) % Math.ceil(n / 5) ? '' : dm(k)) + '</span>'; }).join('') + '</div></div>';
   }).join('') + '</div><div class="meta" style="margin:0 0 8px">Шкала у каждого оператора своя: сравнивайте форму, а не высоту.' + (few.length ? ' Меньше 10 покупок, без графика: ' + esc(few.join(', ')) + '.' : '') + '</div>';
 }
 /** Дата создания трекера: «ГГГГ-ММ-ДД» или «от/до» у сводной строки; год — только прошлый. */
