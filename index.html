@@ -130,6 +130,7 @@ form.prop input,form.prop select{border:1px solid var(--line);border-radius:8px;
 .msh{display:grid;grid-template-columns:max-content minmax(60px,420px) max-content max-content;gap:5px 10px;align-items:center;font-size:12px;margin:4px 0 14px}.msh i{height:12px;background:#f3f5f8;border-radius:3px;overflow:hidden}.msh u{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0}.msh b{text-align:right}.msh em{font-style:normal;color:var(--muted);text-align:right}
 .mtip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
 /* KUST-185: расчётные столбцы бледные, дни без факта Tableau — пунктиром; KUST-251: таблицы спецпроекта */
+.mch .vw{fill:#6a4ce2}.mch .pm{stroke:#6b7686;stroke-width:1.5;stroke-dasharray:6 4}
 .mch .est{fill-opacity:.45}.mch .in.est{stroke:#2a78d6}.mch .out.est{stroke:#e34948}.mch .fut{stroke-dasharray:3 2}.mch .ln.dash{stroke-dasharray:5 4}
 /* KUST-251: «Спецпроекты» — не страница площадки: своя нейтральная шапка вместо темы и логотипа оператора */
 .pjh{display:none}body.pj .pjh{display:block}body.pj .brand:not(.pjh),body.pj .logo,body.pj .who,body.pj .upd{display:none!important}
@@ -998,10 +999,53 @@ function prjMon() {
   var X = c.extra || null, last = ds[ds.length - 1], est = !!(X && X.fact), fut = est && last[0] > X.fact, MS = monSum(ds, X), inn = MS.inn, out = MS.out, per = MS.till ? ' по ' + dm(MS.till).slice(0, 5) : '';
   var q = function (v, e) { return e ? Math.round(v / 10) * 10 : v; }, ap = function (e) { return e ? '≈ ' : ''; };
   box.innerHTML = h + '<div class="pjm"><b>' + ap(fut) + exFmt(q(last[1], fut)) + '</b> подписок на ' + dm(last[0]) + (MS.no ? '' : ' <span>приток' + per + ' <b>' + ap(est) + sg(q(inn, est)) + '</b></span> <span>отток' + per + ' <b>' + ap(est) + sg(-q(out, est)) + '</b></span>') + ' <span>чистый прирост' + (per ? ' за период' : '') + ' <b>' + ap(fut) + sg(q(MS.net, fut)) + '</b></span></div>' +
-    '<div class="mch" id="mch" style="margin-bottom:6px"></div><div class="meta" style="margin:0 0 26px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' : 'Данные Tableau по ' + dm(last[0]) + '.') + ' Подробнее — вкладка «Промо-монитор» на странице оператора.</div>';
+    '<div class="mch" id="mch" style="margin-bottom:6px"></div><div class="meta" style="margin:0 0 26px">' + (est ? esc(X.note) + ' База из Tableau по ' + dm(X.fact) + ', дальше оценка.' : 'Данные Tableau по ' + dm(last[0]) + '.') + ' Подробнее — вкладка «Промо-монитор» на странице оператора.</div><div id="pvw"></div>';
+  prjView(x, pr);
   var mo = x.site === PS ? D.months : PMO[x.site];
   monChart(ds, dm, sg, mo && mo !== 'wait' ? monPops(c, ds[0][0], last[0], mo) : [], X);
   if (!mo) { PMO[x.site] = 'wait'; gsr().withSuccessHandler(function (d) { PMO[x.site] = d.months || []; if (TAB === 'proj') prjMon(); }).withFailureHandler(function () { PMO[x.site] = []; }).pw_data(x.site + ':' + PK); }
+}
+
+/** Смотрение Амедиатеки у выбранного оператора: зрители за день и доля от тех, кому она доступна. Оператор и период — от графика подписок выше. Две шкалы — два поля на общей оси дат. */
+function prjView(x, pr) {
+  var box = $('pvw'), V = x.view, all = V && V.days || [], h = '<h3 style="margin:4px 0 8px">Смотрение Амедиатеки · ' + esc(x.name) + '</h3>'; if (!box) return;
+  var ds = PMP === 'from' ? all.filter(function (d) { return d[0] >= x.mon.from; }) : all.slice(-PMP), n = ds.length;
+  if (!n) { box.innerHTML = h + '<div class="empty" style="margin-bottom:26px">Данных о смотрении пока нет</div>'; return; }
+  var dm = function (d) { return d.split('-').reverse().join('.').slice(0, 5); }, sh = function (d) { return 100 * d[1] / d[2]; }, fp = function (v) { return v.toFixed(v >= 10 || !v ? 0 : v >= 1 ? 1 : 2).replace('.', ',') + '%'; };
+  var avg = function (a) { var v = 0, c = 0; a.forEach(function (d) { v += d[1]; c += d[2]; }); return a.length ? { v: v / a.length, s: 100 * v / c, e: a.some(function (d) { return d[3]; }), a: dm(a[0][0]), b: dm(a[a.length - 1][0]) } : null; };
+  var B = avg(all.filter(function (d) { return d[0] < pr.from; }).slice(-7)), A = avg(all.filter(function (d) { return d[0] >= pr.from; }));
+  var one = function (t, o) { return t + ' (' + o.a + '–' + o.b + '): <b>' + exFmt(Math.round(o.v)) + '</b> в день, <b>' + (o.e ? '≈\u00a0' : '') + fp(o.s) + '</b> от доступных'; };
+  var W = Math.max(280, box.clientWidth - 28), L = 46, R = 10, pw = W - L - R, st = pw / n, A0 = 24, A1 = 150, B0 = 196, B1 = 286, H = 308, bw = Math.min(24, Math.max(2, st - 2)), s = '';
+  var mi = 0, mj = 0; ds.forEach(function (d, i) { if (d[1] > ds[mi][1]) mi = i; if (sh(d) > sh(ds[mj])) mj = i; }); // пики — с подписью
+  var ta = monTicks(0, ds[mi][1], 3), tb = monTicks(0, sh(ds[mj]) * 1000, 3), a1 = ta[ta.length - 1], b1 = tb[tb.length - 1] / 1000;
+  var f = function (v) { return Math.round(v * 10) / 10; }, X = function (i) { return L + st * (i + .5); }, YA = function (v) { return A1 - v / a1 * (A1 - A0); }, YB = function (v) { return B1 - v / b1 * (B1 - B0); };
+  s += '<text class="b" x="0" y="11">Смотрели за день, человек</text><text class="b" x="0" y="' + (B0 - 13) + '">' + (W < 480 ? 'Доля от тех, кому доступна' : 'Доля смотревших от тех, кому Амедиатека доступна') + '</text>';
+  var grid = function (v, y, t) { s += '<line class="' + (v ? 'g' : 'z') + '" x1="' + L + '" x2="' + (W - R) + '" y1="' + f(y) + '" y2="' + f(y) + '"/><text x="' + (L - 6) + '" y="' + f(y + 4) + '" text-anchor="end">' + t + '</text>'; };
+  ta.forEach(function (v) { grid(v, YA(v), exFmt(v)); }); tb.forEach(function (v) { grid(v, YB(v / 1000), String(v / 1000).replace('.', ',') + '%'); });
+  var ip = ds.findIndex(function (d) { return d[0] >= pr.from; }), xp = L + st * ip, rt = xp < 245 && xp + 92 < W; // rt — подпись премьеры справа от линии: слева заголовок
+  if (ip > 0) s += '<line class="pm" x1="' + f(xp) + '" x2="' + f(xp) + '" y1="2" y2="' + B1 + '"/><text x="' + f(rt ? xp + 6 : xp - 6) + '" y="11" text-anchor="' + (rt ? 'start' : 'end') + '">премьера ' + dm(pr.from) + '</text>';
+  ds.forEach(function (d, i) {
+    var y = YA(d[1]), r = Math.min(4, bw / 2, A1 - y), a = X(i) - bw / 2; if (!d[1]) return;
+    s += '<path class="vw" d="M' + f(a) + ' ' + A1 + 'V' + f(y + r) + 'Q' + f(a) + ' ' + f(y) + ' ' + f(a + r) + ' ' + f(y) + 'H' + f(a + bw - r) + 'Q' + f(a + bw) + ' ' + f(y) + ' ' + f(a + bw) + ' ' + f(y + r) + 'V' + A1 + 'Z"/>';
+  });
+  var nf = ds.filter(function (d) { return !d[3]; }).length, ln = function (a, b, c) { return b - a > 1 ? '<path class="ln' + c + '" d="' + ds.slice(a, b).map(function (d, i) { return (i ? 'L' : 'M') + f(X(a + i)) + ' ' + f(YB(sh(d))); }).join('') + '"/>' : ''; };
+  s += ln(0, nf, '') + ln(Math.max(0, nf - 1), n, ' dash'); // дни с оценкой доступности идут подряд в конце
+  var cap = function (i, y, t) { var e = X(i) > W - R - 26; return '<text x="' + f(e ? W - R : X(i)) + '" y="' + f(y) + '" text-anchor="' + (e ? 'end' : 'middle') + '" style="fill:var(--ink);font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:4px">' + t + '</text>'; };
+  s += cap(mi, YA(ds[mi][1]) - 5, exFmt(ds[mi][1])) + '<circle class="pt" r="4" cx="' + f(X(mj)) + '" cy="' + f(YB(sh(ds[mj]))) + '"/>' + cap(mj, YB(sh(ds[mj])) - 9, (ds[mj][3] ? '≈ ' : '') + fp(sh(ds[mj])));
+  for (var i = n - 1, step = Math.max(1, Math.ceil(n / Math.floor(pw / 46))); i >= 0; i -= step) s += '<text x="' + f(X(i)) + '" y="' + (H - 4) + '" text-anchor="middle">' + dm(ds[i][0]) + '</text>';
+  s += '<g style="display:none"><line class="cx" y1="' + A0 + '" y2="' + B1 + '"/><circle class="pt" r="4"/></g>';
+  box.innerHTML = h + '<div class="pjm">' + [B && one('Неделя до премьеры', B), A && one('С премьеры', A)].filter(Boolean).map(function (t) { return '<div style="display:inline-block;margin-right:16px">' + t + '</div>'; }).join('') + '</div>' +
+    '<div class="mch" style="margin-bottom:6px"><svg viewBox="0 0 ' + W + ' ' + H + '" height="' + H + '" role="img" aria-label="Зрители Амедиатеки и их доля от тех, кому она доступна, по дням; цифры — в таблице ниже">' + s + '</svg><div class="mtip"></div></div>' +
+    '<div class="meta" style="margin-bottom:6px">Зрители — все, кто смотрел Амедиатеку в этот день, любой тайтл, все устройства; Tableau по ' + dm(all[all.length - 1][0]) + '. Доступна — у кого она есть в подписке, пакете или на триале.' + (nf < n ? ' Доступность из Tableau по ' + dm(V.acc) + ', дальше оценка по базе подписок (пунктир).' : '') + (x.site === 'qino' ? ' В QINO Амедиатека входит в пакеты, поэтому доступна она многим, а доля маленькая.' : '') + '</div>' +
+    '<details class="pjd"><summary>Таблица по дням</summary><div class="lst prj"><table><tr><th>Дата</th><th class="k">Смотрели</th><th class="k">Доступна</th><th class="k">Доля</th></tr>' + ds.slice().reverse().map(function (d) { var e = d[3] ? '≈ ' : ''; return '<tr><td class="n">' + dm(d[0]) + '</td><td class="k">' + exFmt(d[1]) + '</td><td class="k">' + e + exFmt(d[3] ? Math.round(d[2] / 10) * 10 : d[2]) + '</td><td class="k">' + e + fp(sh(d)) + '</td></tr>'; }).join('') + '</table></div></details>';
+  var bx = box.querySelector('.mch'), sv = bx.querySelector('svg'), g = sv.lastChild, tip = bx.querySelector('.mtip');
+  sv.onpointermove = sv.onpointerdown = function (e) {
+    var b = sv.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - b.left) * W / b.width - L) / st))), d = ds[i], x0 = X(i), ap = d[3] ? '≈ ' : '';
+    g.style.display = ''; g.firstChild.setAttribute('x1', x0); g.firstChild.setAttribute('x2', x0); g.lastChild.setAttribute('cx', x0); g.lastChild.setAttribute('cy', YB(sh(d)));
+    tip.innerHTML = '<b>' + dm(d[0]) + '</b><br><i style="background:#6a4ce2"></i>Смотрели: <b>' + exFmt(d[1]) + '</b><br><i style="background:var(--navy)"></i>Доля: <b>' + ap + fp(sh(d)) + '</b><br>Доступна: <b>' + ap + exFmt(d[3] ? Math.round(d[2] / 10) * 10 : d[2]) + '</b>';
+    tip.style.display = 'block'; var px = 14 + x0 * b.width / W, tw = tip.offsetWidth; tip.style.left = (px + 12 + tw > bx.clientWidth ? px - 12 - tw : px + 12) + 'px'; tip.style.top = '30px';
+  };
+  sv.onpointerleave = function () { g.style.display = 'none'; tip.style.display = 'none'; };
 }
 
 /* Графики спецпроекта (KUST-251). Цвета источников — те же, что в промо-мониторе (MSC); «остальное» — серым. */
